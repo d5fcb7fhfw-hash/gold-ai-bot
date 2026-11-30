@@ -17,11 +17,18 @@ LINE_CHANNEL_ACCESS_TOKEN = os.environ.get("LINE_CHANNEL_ACCESS_TOKEN", "")
 LINE_USER_ID = os.environ.get("LINE_USER_ID", "")
 
 client = genai.Client(api_key=GEMINI_API_KEY)
+
+# テキスト分析用の標準Geminiモデルのみを優先順に指定（lyria等の他系統モデルは絶対使わない）
 MODEL_CANDIDATES = [
-    "gemini-omni-flash-preview",
-    "gemini-3.8-flash",
     "gemini-2.5-flash",
+    "gemini-2.5-pro",
+    "gemini-2.0-flash",
 ]
+
+EXCLUDED_MODEL_KEYWORDS = (
+    "lyria", "imagen", "veo", "embedding", "aqa",
+    "tts", "audio", "vision", "image", "nano", "gemma"
+)
 
 JST = datetime.timezone(datetime.timedelta(hours=9))
 NOW_JST = datetime.datetime.now(JST)
@@ -86,53 +93,61 @@ def get_market_session_info(now_jst):
 
 
 # ==============================================================================
-# Gemini 呼び出し（利用可能モデル自動探索・429レート制限時の自動切替付き）
+# Gemini 呼び出し（gemini- テキストモデル厳格フィルタ＋自動切替）
 # ==============================================================================
+def is_valid_gemini_text_model(model_name):
+    low = model_name.lower()
+    if not low.startswith("gemini-"):
+        return False
+    if any(k in low for k in EXCLUDED_MODEL_KEYWORDS):
+        return False
+    return "flash" in low or "pro" in low
+
+
 def get_available_models():
-    candidates = []
+    discovered = []
     try:
         for m in client.models.list():
             name = m.name.replace("models/", "")
-            if (
-                ("flash" in name or "pro" in name)
-                and "image" not in name
-                and "tts" not in name
-                and "audio" not in name
-                and "embedding" not in name
-            ):
-                candidates.append(name)
-    except Exception:
-        pass
-    ordered = [m for m in MODEL_CANDIDATES if m in candidates]
-    for m in candidates:
+            if is_valid_gemini_text_model(name):
+                discovered.append(name)
+    except Exception as e:
+        print(f"[Model List Warning] {e}")
+
+    ordered = [m for m in MODEL_CANDIDATES if m in discovered]
+    for m in discovered:
         if m not in ordered:
             ordered.append(m)
     return ordered if ordered else MODEL_CANDIDATES
 
 
 def generate_with_retry(prompt, retries=2):
-    for model_name in get_available_models():
+    models = get_available_models()
+    last_error = ""
+    for model_name in models:
         for attempt in range(retries):
             try:
                 resp = client.models.generate_content(
                     model=model_name,
                     contents=prompt,
                 )
-                return resp.text.strip()
+                if resp and getattr(resp, "text", None):
+                    return resp.text.strip()
             except Exception as e:
+                last_error = f"{model_name}: {e}"
                 err_str = str(e)
                 if "404" in err_str or "NOT_FOUND" in err_str:
                     print(f"[Gemini Skip] {model_name} は未対応のためスキップします...")
                     break
-                elif "PerDay" in err_str:
-                    print(f"[Gemini DailyLimit] {model_name} の1日上限到達。次のモデルへ切り替えます...")
+                elif "spending cap" in err_str.lower() or "PerDay" in err_str:
+                    print(f"[Gemini Cap] {model_name} 上限到達。次のGeminiモデルへ切り替えます...")
                     break
                 elif "429" in err_str and attempt < retries - 1:
                     print(f"[Gemini RateLimit] 1分上限のため65秒待機して再試行します... ({attempt + 1}/{retries})")
                     time.sleep(65)
                 else:
                     break
-    raise RuntimeError("利用可能なすべてのGeminiモデルの無料枠上限に達しました。")
+    raise RuntimeError(f"利用可能なGeminiモデルで生成できませんでした。詳細: {last_error}")
 
 
 # ==============================================================================
@@ -716,7 +731,7 @@ def run_weekday_analysis(trade_log, evolution_data):
 
 【重要方針：思考は深く、LINE出力は超簡潔に】
 1. 内部での分析は、4H/1H/15M/5Mチャート構造・サポレジ壁との距離・米ドル強弱スコア・市場セッション・大口投資家の流動性スイープ・スプレッド誤差・リスクリワード比（RR 1:1.5以上必須）・5分類敗因学習ルール・2連敗ブレーキ・指標ロックをすべて厳密に計算して行うこと。
-2. ただし、ユーザーに送るLINEメッセージ本文は長文解説をすべて省き、**「①今までの合計損益」「②保有中・指値待機中の状況」「③新規注文（次の一手）」**だけをスマホで一目で読める超簡潔な箇条書きで出力すること。
+2. ユーザーに送るLINEメッセージ本文は長文解説をすべて省き、**「①今までの合計損益」「②保有中・指値待機中の状況」「③新規注文（次の一手）」**だけをスマホで一目で読める超簡潔な箇条書きで出力すること。
 3. LINE本文で新規指値注文・新規エントリー（具体的な指値価格・TP・SL）を提示したものは、必ずすべて `===SIGNALS_JSON_START===` 内にもJSONとして出力し、新規取引として登録されるようにすること（見送りなら `[]`）。
 
 【リアルタイム入力データ】
@@ -750,13 +765,12 @@ def run_weekday_analysis(trade_log, evolution_data):
 ・確定損益合計：{total_realized_pnl:+}（{len(closed)}戦 {wins}勝{losses}敗 / 勝率 {win_rate}%）
 
 💼 **保有中・指値待機中**
-（※OPENがあれば「・銘柄 方向: 買値 → 現在値（含み損益: +〇〇 / TPまであと〇〇 / SLまであと〇〇）」、PENDINGがあれば「・銘柄 方向: 指値 〇〇 待機中（現在値 〇〇）」を1行ずつ記載。なければ「・なし」）
+（OPENは「・銘柄 方向: 買値 → 現在値（含み損益: +〇〇 / TPまであと〇〇 / SLまであと〇〇）」、PENDINGは「・銘柄 方向: 指値 〇〇 待機中（現在値 〇〇）」を1行ずつ。なければ「・なし」）
 
 🎯 **新規注文（次の一手）**
 ・👑 **GOLD（XAU/USD）**：『指値買い / 指値売り / 見送り』
   - 指値：〇〇.〇〇 ／ TP：〇〇.〇〇 ／ SL：〇〇.〇〇（RR 1:〇.〇）
   - 根拠：（1〜2行で核心のみ簡潔に）
-  （※超厳選の長期枠がある場合のみ1行追加）
 ・🎯 **サブ通貨（最良1銘柄）**：『銘柄名 指値買い / 指値売り / 見送り』
   - 指値：〇〇.〇〇 ／ TP：〇〇.〇〇 ／ SL：〇〇.〇〇（RR 1:〇.〇）
   - 根拠：（1行で核心のみ簡潔に）
