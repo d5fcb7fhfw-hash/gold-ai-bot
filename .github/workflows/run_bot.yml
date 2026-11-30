@@ -3,7 +3,7 @@ name: AI Gold & FX Self-Evolving Bot
 on:
   schedule:
     # 2時間おきに自動実行（無料枠20回/日以内に収めて安定稼働）
-    - cron: '0 */2 * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 permissions:
