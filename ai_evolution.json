@@ -25,5 +25,14 @@
     "スイング安値・高値の外側にATRを加味した防衛幅を持てない20pips未満のタイトすぎるSL注文を禁止する"
   ],
   "weekend_market_outlook": "",
-  "last_evolution_note": "15M足単独の微小な高値抜けでの先回りを厳禁とし、上位足レジスタンス到達と反転足確定を待った上で、ATRマージンを考慮した最低8ドル以上の防衛SL幅を必ず確保する。"
+  "last_evolution_note": "15M足単独の微小な高値抜けでの先回りを厳禁とし、上位足レジスタンス到達と反転足確定を待った上で、ATRマージンを考慮した最低8ドル以上の防衛SL幅を必ず確保する。",
+  "learned_rules": [],
+  "gemini_usage": {
+    "date": "2026-12-06",
+    "count": 0
+  },
+  "last_summary_key": "",
+  "last_weekend_key": "6-2026-12-06",
+  "alchemist_new_formula": "",
+  "last_weekend_study": "2026-12-06 15:10 JST"
 }
