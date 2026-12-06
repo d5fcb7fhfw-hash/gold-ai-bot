@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-FX & GOLD 自己進化型 LINE 通知ボット v3
+FX & GOLD 自己進化型 LINE 通知ボット v3.1
 - Python が価格(Entry/SL/TP/RR)を決定論で確定、Gemini は「選ぶ/見送る」だけ
 - Gemini 呼び出しは 1日 GEMINI_DAILY_CAP 回まで（上限到達後はルールベースで継続）
 - Twelve Data は 1回の実行で 10 リクエスト、1分8本以内に自動ペーシング
+- LINE Push API URL修正 (/v2/bot/message/push) & Geminiフォールバック候補追加
 """
 import os
 import copy
@@ -28,7 +29,11 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 LINE_CHANNEL_ACCESS_TOKEN = os.environ.get("LINE_CHANNEL_ACCESS_TOKEN", "")
 LINE_USER_ID = os.environ.get("LINE_USER_ID", "")
 # 実在するモデル名をカンマ区切りで指定（Actionsの Variables: GEMINI_MODELS で上書き可）
-GEMINI_MODELS = [m.strip() for m in os.environ.get("GEMINI_MODELS", "gemini-2.5-flash").split(",") if m.strip()]
+GEMINI_MODELS = [
+    m.strip()
+    for m in os.environ.get("GEMINI_MODELS", "gemini-2.5-flash,gemini-2.5-flash-lite,gemini-flash-latest").split(",")
+    if m.strip()
+]
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
 
 UTC = datetime.timezone.utc
@@ -118,14 +123,16 @@ def gemini_left(evo):
 def generate_json(prompt, evo):
     """JSONモード。成功/失敗にかかわらず試行ごとに使用回数へ加算（保守的）"""
     global _client
-    if genai is None or not GEMINI_API_KEY:
-        raise GeminiUnavailable("Gemini未設定")
+    if genai is None:
+        raise GeminiUnavailable("google-genai未インストール")
+    if not GEMINI_API_KEY:
+        raise GeminiUnavailable("GEMINI_API_KEY未設定")
     if gemini_left(evo) <= 0:
         raise GeminiUnavailable("本日のGemini上限に到達")
     if _client is None:
         _client = genai.Client(api_key=GEMINI_API_KEY)
     cfg = types.GenerateContentConfig(response_mime_type="application/json", temperature=0.2)
-    last = ""
+    last = "モデル候補なし"
     for model in GEMINI_MODELS:
         for attempt in range(2):
             if gemini_left(evo) <= 0:
@@ -135,15 +142,15 @@ def generate_json(prompt, evo):
                 resp = _client.models.generate_content(model=model, contents=prompt, config=cfg)
                 return json.loads(resp.text)
             except Exception as e:
-                last = str(e)
-                log(f"[Gemini {model}] {last[:160]}")
+                last = f"{type(e).__name__}: {e}"
+                log(f"[Gemini {model}] {last[:200]}")
                 if "404" in last or "NOT_FOUND" in last or "PerDay" in last:
                     break
                 if "429" in last and attempt == 0:
                     time.sleep(65)
                     continue
                 break
-    raise GeminiUnavailable(last[:120])
+    raise GeminiUnavailable(last[:160])
 
 
 # ------------------------------------------------------------------ データ取得
@@ -853,7 +860,11 @@ def send_line(text):
     for i in range(0, len(text), 4500):
         payload = json.dumps({"to": LINE_USER_ID, "messages": [{"type": "text", "text": text[i:i + 4500]}]}).encode("utf-8")
         try:
-            urllib.request.urlopen(urllib.request.Request("https://api.line.me/v2/bot/push", data=payload, headers=headers, method="POST"), timeout=15)
+            urllib.request.urlopen(
+                urllib.request.Request("https://api.line.me/v2/bot/message/push", data=payload, headers=headers, method="POST"),
+                timeout=15,
+            )
+            log("[LINE Sent] 送信成功")
         except Exception as e:
             log(f"[LINE Error] {e}")
 
