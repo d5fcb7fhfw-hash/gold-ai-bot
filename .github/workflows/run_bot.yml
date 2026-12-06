@@ -2,18 +2,26 @@ name: AI Gold & FX Self-Evolving Bot
 
 on:
   schedule:
-    # 平日：日本時間 07:00〜02:00 の間、毎時00分に実行（深夜03:00〜06:59 JSTは完全停止）
-    - cron: '0 0-17,22-23 * * 1-5'
-    # 土日：日本時間 22:00（UTC 13:00）に「週末集中研究＆来週の作戦レポート」を必ず実行
+    # 東京: JST 09:00 / 11:00（朝サマリーは09:00の回）
+    - cron: '0 0,2 * * 1-5'
+    # ロンドン〜NY: JST 16:00〜翌01:00 を毎時（22:00の回が夜サマリー）
+    - cron: '0 7-16 * * 1-5'
+    # 土日 JST 22:00: 週末研究レポート
     - cron: '0 13 * * 6,0'
   workflow_dispatch:
 
 permissions:
   contents: write
 
+# 同時実行でtrade_log.jsonが衝突しないよう直列化
+concurrency:
+  group: gold-fx-bot
+  cancel-in-progress: false
+
 jobs:
   run-bot:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,6 +30,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: '.github/workflows/bot.yml'
 
       - name: Install dependencies
         run: pip install google-genai
@@ -32,11 +42,18 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
           LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+          # 任意: リポジトリの Variables に GEMINI_MODELS（カンマ区切り）を設定すると上書き
+          GEMINI_MODELS: ${{ vars.GEMINI_MODELS }}
         run: python gold_mac_bot.py
 
+      # Python側でエラーになってもtrade_logの更新は必ず保存する
       - name: Commit updated trade_log and ai_evolution
+        if: always()
         run: |
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          git config --local user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
           git add trade_log.json ai_evolution.json
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto-update trade log and AI evolution rules" && git push)
+          git diff --staged --quiet && exit 0
+          git commit -m "Auto-update trade log and AI evolution rules"
+          git pull --rebase --autostash
+          git push
