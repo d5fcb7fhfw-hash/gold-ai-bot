@@ -243,5 +243,12 @@
     }
   ],
   "cancelled_history": [],
-  "daily": {}
+  "daily": {
+    "2026-12-07": {
+      "signals": 0,
+      "wins": 0,
+      "losses": 0,
+      "net_r": 0.0
+    }
+  }
 }
