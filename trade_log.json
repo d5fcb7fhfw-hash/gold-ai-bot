@@ -1,33 +1,34 @@
 {
   "open_positions": [
     {
-      "symbol": "USD/JPY",
+      "symbol": "XAU/USD",
       "direction": "BUY",
-      "entry_price": 160.4173,
-      "tp": 160.6032,
-      "sl": 160.3562,
-      "rr_ratio": 1.71,
+      "entry_price": 3758.3056,
+      "tp": 3773.2593,
+      "sl": 3749.3932,
+      "rr_ratio": 1.56,
       "status": "PENDING",
-      "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
-      "opened_at": "2026-12-08 20:47 JST",
-      "opened_at_utc": "2026-12-08T11:47:17.123468+00:00",
-      "last_checked": "2026-12-08T11:47:17.123468+00:00",
+      "reason": "ルール判定: 割安/割高ゾーン・ストップ狩り後の反転",
+      "opened_at": "2026-12-08 21:54 JST",
+      "opened_at_utc": "2026-12-08T12:54:13.922586+00:00",
+      "last_checked": "2026-12-08T12:54:13.922586+00:00",
       "expire_hours": 4,
       "features": {
         "grade": "A",
-        "setup": "OB",
-        "score": 3,
+        "setup": "FVG",
+        "score": 4,
         "confluence": [
-          "1H構造一致",
+          "割安/割高ゾーン",
           "ストップ狩り後の反転",
-          "OB+FVG重複"
+          "OB+FVG重複",
+          "主要時間帯"
         ],
-        "bias_1h": "up",
+        "bias_1h": "range",
         "bias_4h": "range",
         "session": "LONDON",
-        "usd_score": 0.023,
-        "atr15": 0.0504,
-        "atr1h": 0.1227,
+        "usd_score": 0.11,
+        "atr15": 6.8457,
+        "atr1h": 14.8421,
         "tp_target": "15M高値",
         "confidence": 3
       }
@@ -273,6 +274,51 @@
       "closed_at": "2026-12-03 15:22 JST",
       "failure_tag": "TAG_4",
       "post_analysis": "上位足の下降トレンドを過信し、15M足レベルの微小な高値更新を安易に流動性スイープと判定して手前で早仕掛けしてしまいました。ボラティリティの高いゴールド相場において、わずか5.5ドルという極小のSL幅を設定したため、上位足の調整ノイズに巻き込まれてあっさり刈り取られました。"
+    },
+    {
+      "symbol": "USD/JPY",
+      "direction": "BUY",
+      "entry_price": 160.4173,
+      "tp": 160.6032,
+      "sl": 160.3562,
+      "rr_ratio": 1.71,
+      "status": "CLOSED",
+      "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
+      "opened_at": "2026-12-08 20:47 JST",
+      "opened_at_utc": "2026-12-08T11:47:17.123468+00:00",
+      "last_checked": "2026-12-08T12:00:00+00:00",
+      "expire_hours": 4,
+      "features": {
+        "grade": "A",
+        "setup": "OB",
+        "score": 3,
+        "confluence": [
+          "1H構造一致",
+          "ストップ狩り後の反転",
+          "OB+FVG重複"
+        ],
+        "bias_1h": "up",
+        "bias_4h": "range",
+        "session": "LONDON",
+        "usd_score": 0.023,
+        "atr15": 0.0504,
+        "atr1h": 0.1227,
+        "tp_target": "15M高値",
+        "confidence": 3
+      },
+      "mae": 0.0,
+      "mfe": 0.0,
+      "filled_at": "2026-12-08 21:00 JST",
+      "result": "LOSS",
+      "close_price": 160.3562,
+      "pnl": -0.0611,
+      "pnl_r": -1.0,
+      "mae_r": 0.0,
+      "mfe_r": 0.0,
+      "closed_at": "2026-12-08 21:00 JST",
+      "cancel_reason": "",
+      "failure_tag": "TAG_3",
+      "post_analysis": "自動分類"
     }
   ],
   "cancelled_history": [
@@ -328,10 +374,10 @@
       "net_r": 0.0
     },
     "2026-12-08": {
-      "signals": 2,
+      "signals": 3,
       "wins": 0,
-      "losses": 0,
-      "net_r": 0.0
+      "losses": 1,
+      "net_r": -1.0
     }
   }
 }
