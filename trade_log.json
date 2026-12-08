@@ -1,34 +1,33 @@
 {
   "open_positions": [
     {
-      "symbol": "XAU/USD",
+      "symbol": "USD/JPY",
       "direction": "BUY",
-      "entry_price": 3753.3042,
-      "tp": 3773.2094,
-      "sl": 3744.7021,
-      "rr_ratio": 2.17,
+      "entry_price": 160.4173,
+      "tp": 160.6032,
+      "sl": 160.3562,
+      "rr_ratio": 1.71,
       "status": "PENDING",
       "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
-      "opened_at": "2026-12-08 19:45 JST",
-      "opened_at_utc": "2026-12-08T10:45:15.049888+00:00",
-      "last_checked": "2026-12-08T10:45:15.049888+00:00",
+      "opened_at": "2026-12-08 20:47 JST",
+      "opened_at_utc": "2026-12-08T11:47:17.123468+00:00",
+      "last_checked": "2026-12-08T11:47:17.123468+00:00",
       "expire_hours": 4,
       "features": {
         "grade": "A",
         "setup": "OB",
-        "score": 4,
+        "score": 3,
         "confluence": [
           "1H構造一致",
           "ストップ狩り後の反転",
-          "OB+FVG重複",
-          "主要時間帯"
+          "OB+FVG重複"
         ],
         "bias_1h": "up",
         "bias_4h": "range",
         "session": "LONDON",
-        "usd_score": 0.04,
-        "atr15": 7.1785,
-        "atr1h": 15.7636,
+        "usd_score": 0.023,
+        "atr15": 0.0504,
+        "atr1h": 0.1227,
         "tp_target": "15M高値",
         "confidence": 3
       }
@@ -276,7 +275,51 @@
       "post_analysis": "上位足の下降トレンドを過信し、15M足レベルの微小な高値更新を安易に流動性スイープと判定して手前で早仕掛けしてしまいました。ボラティリティの高いゴールド相場において、わずか5.5ドルという極小のSL幅を設定したため、上位足の調整ノイズに巻き込まれてあっさり刈り取られました。"
     }
   ],
-  "cancelled_history": [],
+  "cancelled_history": [
+    {
+      "symbol": "XAU/USD",
+      "direction": "BUY",
+      "entry_price": 3753.3042,
+      "tp": 3773.2094,
+      "sl": 3744.7021,
+      "rr_ratio": 2.17,
+      "status": "CANCELLED",
+      "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
+      "opened_at": "2026-12-08 19:45 JST",
+      "opened_at_utc": "2026-12-08T10:45:15.049888+00:00",
+      "last_checked": "2026-12-08T11:00:00+00:00",
+      "expire_hours": 4,
+      "features": {
+        "grade": "A",
+        "setup": "OB",
+        "score": 4,
+        "confluence": [
+          "1H構造一致",
+          "ストップ狩り後の反転",
+          "OB+FVG重複",
+          "主要時間帯"
+        ],
+        "bias_1h": "up",
+        "bias_4h": "range",
+        "session": "LONDON",
+        "usd_score": 0.04,
+        "atr15": 7.1785,
+        "atr1h": 15.7636,
+        "tp_target": "15M高値",
+        "confidence": 3
+      },
+      "mae": 0.0,
+      "mfe": 0.0,
+      "result": "CANCELLED",
+      "close_price": 3753.3042,
+      "pnl": 0.0,
+      "pnl_r": 0.0,
+      "mae_r": 0.0,
+      "mfe_r": 0.0,
+      "closed_at": "2026-12-08 20:00 JST",
+      "cancel_reason": "未約定のままTP水準に到達"
+    }
+  ],
   "daily": {
     "2026-12-07": {
       "signals": 0,
@@ -285,7 +328,7 @@
       "net_r": 0.0
     },
     "2026-12-08": {
-      "signals": 1,
+      "signals": 2,
       "wins": 0,
       "losses": 0,
       "net_r": 0.0
