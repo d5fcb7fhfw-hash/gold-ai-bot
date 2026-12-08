@@ -7,11 +7,11 @@
       "tp": 160.6026,
       "sl": 160.3533,
       "rr_ratio": 1.65,
-      "status": "PENDING",
+      "status": "OPEN",
       "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
       "opened_at": "2026-12-08 23:03 JST",
       "opened_at_utc": "2026-12-08T14:03:54.832528+00:00",
-      "last_checked": "2026-12-08T14:03:54.832528+00:00",
+      "last_checked": "2026-12-08T15:45:00+00:00",
       "expire_hours": 4,
       "features": {
         "grade": "A",
@@ -30,7 +30,12 @@
         "atr1h": 0.1197,
         "tp_target": "15M高値",
         "confidence": 3
-      }
+      },
+      "mae": 0.029560000000003583,
+      "mfe": 0.12261999999998352,
+      "filled_at": "2026-12-08 23:15 JST",
+      "current_price": 160.7816,
+      "unrealized_pnl": 0.3643
     }
   ],
   "closed_history": [
@@ -420,6 +425,12 @@
       "wins": 0,
       "losses": 1,
       "net_r": -1.0
+    },
+    "2026-12-09": {
+      "signals": 0,
+      "wins": 0,
+      "losses": 0,
+      "net_r": 0.0
     }
   }
 }
