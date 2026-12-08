@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-FX & GOLD 自己進化型 LINE 通知ボット v3.1
+FX & GOLD 自己進化型 LINE 通知ボット v3.2
 - Python が価格(Entry/SL/TP/RR)を決定論で確定、Gemini は「選ぶ/見送る」だけ
 - Gemini 呼び出しは 1日 GEMINI_DAILY_CAP 回まで（上限到達後はルールベースで継続）
 - Twelve Data は 1回の実行で 10 リクエスト、1分8本以内に自動ペーシング
-- LINE Push API URL修正 (/v2/bot/message/push) & Geminiフォールバック候補追加
+- v3.2改善: GitHub Actions実行遅延対策（朝9-10時・夜22-23時サマリー）＆ チャンス捕捉率向上（MIN_SCORE=2）
 """
 import os
 import copy
@@ -56,7 +56,7 @@ RR_A, RR_B = 1.5, 2.8
 REACH_A, REACH_B = 1.6, 2.6   # TPまでの距離上限（1H ATR倍）
 SL_MAX_ATR1H = 1.5
 MAX_ENTRY_DIST_ATR1H = 3.0
-MIN_SCORE = 3
+MIN_SCORE = 2                # チャンス捕捉率向上のため 3 -> 2 に調整（Geminiが最終選別）
 EXPIRE_HOURS = {"A": 4, "B": 8}
 
 BASE_RULES = [
@@ -800,7 +800,7 @@ def choose_with_llm(cands, ctx, usd, trade_log, evo, news):
 def rule_based_choice(cands):
     """Gemini上限・障害時の代替: 最高スコアのgrade Aを1件だけ採用"""
     for c in cands:
-        need = 5 if c["symbol"] == GOLD else 4
+        need = 4 if c["symbol"] == GOLD else 3
         if c["grade"] == "A" and c["score"] >= need:
             return {"decisions": [{"candidate_id": c["id"], "confidence": 3, "reason": "ルール判定: " + "・".join(c["confluence"][:2])}],
                     "market_summary": "ルールベース判定"}
@@ -948,10 +948,10 @@ def run_weekday(trade_log, evo):
     if accepted:
         msgs.append(signal_text(accepted, {s: c.get("current_price") for s, c in ctx.items()}))
     hr = NOW_JST.hour
-    key = f"{today_key()}-{'am' if hr == 9 else 'pm'}"
-    if hr in (9, 22) and evo["last_summary_key"] != key:
+    key = f"{today_key()}-{'am' if hr in (9, 10) else 'pm'}"
+    if hr in (9, 10, 22, 23) and evo["last_summary_key"] != key:
         evo["last_summary_key"] = key
-        msgs.append(summary_text(trade_log, ctx, usd, "朝の" if hr == 9 else "夜の"))
+        msgs.append(summary_text(trade_log, ctx, usd, "朝の" if hr in (9, 10) else "夜の"))
     if msgs:
         send_line("\n\n━━━━━━━━\n\n".join(msgs))
     else:
