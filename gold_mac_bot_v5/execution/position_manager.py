@@ -27,10 +27,12 @@ class PositionSimulator:
         self.data_source = str(position.get("data_source") or data_source)
         self.sub_bar_provider = sub_bar_provider
         self.resolution_minutes = int(position.get("resolution_minutes", 15))
+        self.order_type = str(position.get("order_type", "LIMIT")).upper()
 
         self.symbol = position["symbol"]
         self.direction = position["direction"]
         self.entry_price = float(position["entry_price"])
+        self.requested_entry_price = float(position.get("requested_entry_price", self.entry_price))
         self.initial_sl = float(position["initial_sl"])
         self.initial_tp = float(position["initial_tp"])
         self.initial_risk_price = abs(self.entry_price - self.initial_sl)
@@ -59,7 +61,7 @@ class PositionSimulator:
         self.ambiguity_flags: List[str] = list(position.get("ambiguity_flags", []))
         self.last_cost_assumptions: Dict[str, Any] = self.cfg.get_cost_metadata(
             self.symbol,
-            spread_mode="DYNAMIC_INJECTED" if self.dynamic_spread_fn else "FIXED_FALLBACK",
+            spread_mode="DYNAMIC_INJECTED" if self.dynamic_spread_fn else str(self.cfg.params.get("spread_mode", "FIXED_FALLBACK")),
         )
 
         sig_dt = parse_timestamp_utc(position["entry_signal_at"])
@@ -108,7 +110,7 @@ class PositionSimulator:
         })
 
     def _execute_partial_close(self, exit_price: float, fraction: float, ts_iso: str, reason: str) -> None:
-        if fraction <= 0 or fraction > self.remaining_fraction + 1e-9:
+        if self.partial_done or fraction <= 0 or fraction > self.remaining_fraction + 1e-9:
             return
         actual_frac = min(fraction, self.remaining_fraction)
         price_diff = (exit_price - self.entry_price) if self.direction == "BUY" else (self.entry_price - exit_price)
@@ -157,6 +159,8 @@ class PositionSimulator:
         self.pos.update({
             "status": terminal_status,
             "result": ("WIN" if net_r > 0 else "LOSS") if terminal_status == "CLOSED" else terminal_status,
+            "order_type": self.order_type,
+            "requested_entry_price": self.requested_entry_price,
             "close_price": round(exit_price, 5) if exit_price is not None else None,
             "exit_time": ts_iso,
             "exit_reason": reason,
@@ -180,6 +184,69 @@ class PositionSimulator:
             "engine_version": ENGINE_VERSION,
         })
         return self.pos
+
+    def _try_sub_bar_replay(
+        self,
+        t0: datetime.datetime,
+        t1: datetime.datetime,
+        enable_dynamic_exit: bool,
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Replay a single ambiguous coarse bar using 1-minute sub-bars from sub_bar_provider.
+        Returns finalized/updated position dict if sub-bars were valid and processed;
+        returns None after recording explicit ambiguity flags if sub-bars are unavailable/invalid.
+        """
+        if self.sub_bar_provider is None:
+            return None
+        try:
+            raw_sub = self.sub_bar_provider.fetch_sub_bars(
+                self.symbol,
+                t0.isoformat(),
+                t1.isoformat(),
+                target_minutes=1,
+            )
+        except Exception:
+            self._add_ambiguity("SUB_BAR_REPLAY_ERROR")
+            self.data_source = f"{self.data_source}|SUB_BAR_ERROR_FALLBACK"
+            return None
+
+        if not raw_sub:
+            self._add_ambiguity("SUB_BAR_REPLAY_UNAVAILABLE")
+            self.data_source = f"{self.data_source}|SUB_BAR_MISSING_FALLBACK"
+            return None
+
+        # Normalize, deduplicate by timestamp, and sort chronologically
+        dedup: Dict[datetime.datetime, Dict[str, Any]] = {}
+        for sb in raw_sub:
+            if not isinstance(sb, dict) or "datetime" not in sb:
+                continue
+            sdt = parse_timestamp_utc(sb["datetime"])
+            if t0 <= sdt < t1 and sdt not in dedup:
+                dedup[sdt] = sb
+
+        ordered_times = sorted(dedup.keys())
+        if not ordered_times:
+            self._add_ambiguity("SUB_BAR_REPLAY_INSUFFICIENT_COVERAGE")
+            self.data_source = f"{self.data_source}|SUB_BAR_COVERAGE_FALLBACK"
+            return None
+
+        ordered_sub_bars = [dedup[k] for k in ordered_times]
+        saved_provider = self.sub_bar_provider
+        self.sub_bar_provider = None
+        self.data_source = "SUB_BAR_1M_REPLAY"
+        try:
+            res = self.step_bars(
+                ordered_sub_bars,
+                cutoff_utc=t1,
+                bar_minutes=1,
+                enable_dynamic_exit=enable_dynamic_exit,
+            )
+            self.resolution_minutes = 1
+            res["resolution_minutes"] = 1
+            res["data_source"] = "SUB_BAR_1M_REPLAY"
+            return res
+        finally:
+            self.sub_bar_provider = saved_provider
 
     def step_bars(
         self,
@@ -209,8 +276,46 @@ class PositionSimulator:
             self.last_cost_assumptions = self.cfg.get_cost_metadata(
                 self.symbol,
                 spread_used=sides.get("spread_used", spread),
-                spread_mode="DYNAMIC_INJECTED" if self.dynamic_spread_fn else "FIXED_FALLBACK",
+                spread_mode="DYNAMIC_INJECTED" if self.dynamic_spread_fn else str(self.cfg.params.get("spread_mode", "FIXED_FALLBACK")),
             )
+
+            # Check if coarse bar has intrabar ambiguity and sub_bar_provider is attached
+            if bar_minutes > 1 and self.sub_bar_provider is not None:
+                coarse_ambiguous = False
+                if self.status == "PENDING" and t1 <= self.expire_at_utc:
+                    probe_fill = evaluate_limit_fill_bar(
+                        self.direction,
+                        self.entry_price,
+                        self.initial_sl,
+                        self.initial_tp,
+                        sides,
+                        self.symbol,
+                        self.cfg,
+                        granularity_minutes=bar_minutes,
+                        data_source=self.data_source,
+                        order_type=self.order_type,
+                    )
+                    if probe_fill["filled"] and (probe_fill["sl_hit"] or probe_fill["tp_hit"]):
+                        coarse_ambiguous = True
+                elif self.status == "OPEN":
+                    if self.direction == "BUY":
+                        c_sl = sides["bid_l"] <= self.active_sl
+                        c_tp = sides["bid_h"] >= self.initial_tp
+                    else:
+                        c_sl = sides["ask_h"] >= self.active_sl
+                        c_tp = sides["ask_l"] <= self.initial_tp
+                    if c_sl and c_tp:
+                        coarse_ambiguous = True
+
+                if coarse_ambiguous:
+                    replayed = self._try_sub_bar_replay(t0, t1, enable_dynamic_exit)
+                    if replayed is not None:
+                        self.last_checked_utc = t1
+                        self.pos["last_checked"] = ts_iso
+                        if self.status in ("CLOSED", "CANCELLED", "AMBIGUOUS"):
+                            return replayed
+                        continue
+
             self.last_checked_utc = t1
             self.pos["last_checked"] = ts_iso
 
@@ -228,6 +333,7 @@ class PositionSimulator:
                     self.cfg,
                     granularity_minutes=bar_minutes,
                     data_source=self.data_source,
+                    order_type=self.order_type,
                 )
                 if fill_res["filled"]:
                     self.status = "OPEN"
@@ -246,7 +352,20 @@ class PositionSimulator:
                         self.mfe_price = fill_res["mfe_lower_price"]
                         self.mfe_timestamp = ts_iso
 
-                    self._record_event("ENTRY_FILL", ts_iso, self.entry_price, 1.0, 0.0, "LIMIT_FILLED")
+                    self._record_event(
+                        "ENTRY_FILL",
+                        ts_iso,
+                        self.entry_price,
+                        1.0,
+                        0.0,
+                        "LIMIT_FILLED" if self.order_type == "LIMIT" else f"{self.order_type}_FILLED",
+                        meta={
+                            "order_type": self.order_type,
+                            "requested_entry_price": self.requested_entry_price,
+                            "slippage_applied": fill_res["slippage_applied"],
+                            "price_improvement": fill_res["price_improvement"],
+                        },
+                    )
 
                     if fill_res["outcome"] == "FILLED_TP_TOUCHED_ORDER_UNKNOWN":
                         self.fill_bar_tp_unresolved = True
@@ -378,6 +497,8 @@ class PositionSimulator:
 
         self.pos.update({
             "status": self.status,
+            "order_type": self.order_type,
+            "requested_entry_price": self.requested_entry_price,
             "remaining_fraction": self.remaining_fraction,
             "realized_gross_r": round(self.realized_gross_r, 4),
             "mae_price": round(self.mae_price, 5),

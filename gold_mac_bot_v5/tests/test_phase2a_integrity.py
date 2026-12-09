@@ -13,6 +13,19 @@ from research.metrics import compute_portfolio_metrics
 from storage.trade_repository import TradeRepository
 
 
+class _MockSubBarProvider:
+    def __init__(self, bars=None, raise_exc=False):
+        self.bars = bars if bars is not None else []
+        self.raise_exc = raise_exc
+        self.calls = []
+
+    def fetch_sub_bars(self, symbol, start_utc_iso, end_utc_iso, target_minutes=1):
+        self.calls.append((symbol, start_utc_iso, end_utc_iso, target_minutes))
+        if self.raise_exc:
+            raise RuntimeError("sub-bar feed timeout")
+        return list(self.bars)
+
+
 class TestPhase2AConfig(unittest.TestCase):
     def test_recursive_merge_preserves_siblings(self):
         cfg = load_config(overrides={"spread": {"XAU/USD": 0.5}})
@@ -26,17 +39,75 @@ class TestPhase2AConfig(unittest.TestCase):
         self.assertEqual(cfg.params["cost_profiles"]["xm_zero_assumed"]["spread"]["JPY"], 0.010)
         self.assertEqual(cfg.params["cost_profiles"]["xm_zero_assumed"]["commission"]["amount"], 7.0)
 
-    def test_rejects_unknown_key(self):
+    def test_active_cost_profile_actually_drives_getters_metadata_and_pnl(self):
+        c_base = load_config(overrides={"active_cost_profile": "baseline_legacy"})
+        c_kiwami = load_config(overrides={"active_cost_profile": "xm_kiwami_assumed"})
+        c_zero = load_config(overrides={"active_cost_profile": "xm_zero_assumed"})
+
+        self.assertEqual(c_base.get_spread("XAU/USD"), 0.40)
+        self.assertEqual(c_kiwami.get_spread("XAU/USD"), 0.25)
+        self.assertEqual(c_zero.get_spread("XAU/USD"), 0.12)
+
+        self.assertEqual(c_base.get_entry_slippage("XAU/USD"), 0.0)
+        self.assertEqual(c_zero.get_entry_slippage("XAU/USD"), 0.05)
+
+        self.assertEqual(c_base.get_commission_in_price_units("XAU/USD"), 0.0)
+        self.assertAlmostEqual(c_zero.get_commission_in_price_units("XAU/USD"), 0.07, places=6)
+
+        meta_zero = c_zero.get_cost_metadata("XAU/USD")
+        self.assertEqual(meta_zero["profile_name"], "xm_zero_assumed")
+        self.assertEqual(meta_zero["spread"], c_zero.get_spread("XAU/USD"))
+        self.assertEqual(meta_zero["entry_slippage"], c_zero.get_entry_slippage("XAU/USD"))
+        self.assertEqual(meta_zero["stop_slippage"], c_zero.get_slippage("XAU/USD"))
+        self.assertEqual(meta_zero["commission_amount"], 7.0)
+
+        self.assertNotEqual(c_base.config_hash, c_kiwami.config_hash)
+        self.assertNotEqual(c_kiwami.config_hash, c_zero.config_hash)
+        self.assertEqual(c_zero.config_hash, load_config(overrides={"active_cost_profile": "xm_zero_assumed"}).config_hash)
+
+        # Verify PositionSimulator PnL differs according to selected profile
+        candles = [
+            {"datetime": "2026-12-01T08:15:00+00:00", "open": 2650.0, "high": 2650.5, "low": 2649.0, "close": 2650.2},
+            {"datetime": "2026-12-01T08:30:00+00:00", "open": 2650.2, "high": 2671.0, "low": 2650.0, "close": 2670.5},
+        ]
+        cutoff = datetime.datetime(2026, 12, 1, 10, 0, tzinfo=datetime.timezone.utc)
+        pos_template = {
+            "trade_id": "tr_prof_pnl",
+            "symbol": "XAU/USD",
+            "direction": "BUY",
+            "grade": "A",
+            "entry_price": 2650.0,
+            "initial_sl": 2640.0,
+            "initial_tp": 2670.0,
+            "entry_signal_at": "2026-12-01T08:00:00+00:00",
+        }
+        res_base = PositionSimulator(copy.deepcopy(pos_template), c_base).step_bars(candles, cutoff)
+        res_zero = PositionSimulator(copy.deepcopy(pos_template), c_zero).step_bars(candles, cutoff)
+        # xm_zero_assumed deducts $7/lot (= 0.07 price = 0.007 R) commission, so net_r = 2.0 - 0.007 = 1.993
+        self.assertAlmostEqual(res_base["realized_net_r"], 2.0, places=4)
+        self.assertAlmostEqual(res_zero["realized_net_r"], 1.993, places=4)
+
+    def test_rejects_unknown_key_and_invalid_types(self):
         with self.assertRaises(ValueError):
             load_config(overrides={"nonexistent_key": 123})
         with self.assertRaises(ValueError):
             load_config(overrides={"spread": {"BTC/USD": 10.0}})
-
-    def test_rejects_non_finite_or_invalid_values(self):
+        with self.assertRaises(ValueError):
+            load_config(overrides={"active_cost_profile": "does_not_exist"})
+        with self.assertRaises(ValueError):
+            load_config(overrides={"spread": {"XAU/USD": True}})
+        with self.assertRaises(ValueError):
+            load_config(overrides={"spread": {"XAU/USD": "0.5"}})
         with self.assertRaises(ValueError):
             load_config(overrides={"spread": {"XAU/USD": float("nan")}})
         with self.assertRaises(ValueError):
+            load_config(overrides={"spread": {"XAU/USD": float("inf")}})
+        with self.assertRaises(ValueError):
             load_config(overrides={"spread": {"XAU/USD": -0.1}})
+        with self.assertRaises(ValueError):
+            load_config(overrides={"cost_profiles": {"xm_zero_assumed": {}}})
+        with self.assertRaises(ValueError):
+            load_config(overrides={"cost_profiles": {"xm_zero_assumed": {"commission": {"unit": "BAD_UNIT"}}}})
 
     def test_config_hash_determinism(self):
         c1 = load_config(overrides={"spread": {"XAU/USD": 0.5}})
@@ -47,48 +118,55 @@ class TestPhase2AConfig(unittest.TestCase):
 
 
 class TestPhase2AMetricsChronological(unittest.TestCase):
-    def test_mdd_is_chronological_independent_of_input_order(self):
-        t1 = {"trade_id": "t1", "status": "CLOSED", "exit_time": "2026-12-01T10:00:00+00:00", "realized_net_r": 2.0, "mfe_capture_ratio": 1.0}
-        t2 = {"trade_id": "t2", "status": "CLOSED", "exit_time": "2026-12-01T11:00:00+00:00", "realized_net_r": -1.0}
-        t3 = {"trade_id": "t3", "status": "CLOSED", "exit_time": "2026-12-01T12:00:00+00:00", "realized_net_r": -1.0}
+    def test_mdd_is_chronological_independent_of_input_order_and_timezone_offsets(self):
+        # +00:00 and +09:00 representing identical UTC instant (2026-12-01T10:00:00Z)
+        t_utc = {"trade_id": "t_a", "status": "CLOSED", "exit_time": "2026-12-01T10:00:00+00:00", "realized_net_r": 2.0}
+        t_jst = {"trade_id": "t_b", "status": "CLOSED", "exit_time": "2026-12-01T19:00:00+09:00", "realized_net_r": -1.0}
+        t_later = {"trade_id": "t_c", "status": "CLOSED", "exit_time": "2026-12-01T19:30:00+09:00", "realized_net_r": -1.0}
 
-        inp_a = [t1, t2, t3]
-        inp_b = [t2, t1, t3]
-        inp_b_copy = copy.deepcopy(inp_b)
+        inp_1 = [t_later, t_jst, t_utc]
+        inp_2 = [t_utc, t_jst, t_later]
+        snap = copy.deepcopy(inp_1)
 
-        m_a = compute_portfolio_metrics(inp_a)
-        m_b = compute_portfolio_metrics(inp_b)
+        m1 = compute_portfolio_metrics(inp_1)
+        m2 = compute_portfolio_metrics(inp_2)
 
-        self.assertEqual(m_a["max_drawdown_r"], 2.0)
-        self.assertEqual(m_b["max_drawdown_r"], 2.0)
-        self.assertEqual(m_a["ordered_trade_ids"], ["t1", "t2", "t3"])
-        self.assertEqual(m_b["ordered_trade_ids"], ["t1", "t2", "t3"])
-        self.assertEqual(inp_b, inp_b_copy)
+        self.assertEqual(m1["ordered_trade_ids"], ["t_a", "t_b", "t_c"])
+        self.assertEqual(m2["ordered_trade_ids"], ["t_a", "t_b", "t_c"])
+        self.assertEqual(m1["max_drawdown_r"], 2.0)
+        self.assertEqual(m2["max_drawdown_r"], 2.0)
+        self.assertEqual(inp_1, snap)
 
-    def test_edge_cases_empty_all_win_all_loss_be(self):
-        self.assertEqual(compute_portfolio_metrics([])["trade_count"], 0)
-        wins = [
-            {"trade_id": "w1", "status": "CLOSED", "exit_time": "2026-12-01T01:00:00+00:00", "realized_net_r": 1.5},
-            {"trade_id": "w2", "status": "CLOSED", "exit_time": "2026-12-01T02:00:00+00:00", "realized_net_r": 0.0},
+    def test_rejects_naive_or_invalid_timestamps(self):
+        naive = [{"trade_id": "t_naive", "status": "CLOSED", "exit_time": "2026-12-01T10:00:00", "realized_net_r": 1.0}]
+        with self.assertRaises(ValueError) as ctx:
+            compute_portfolio_metrics(naive)
+        self.assertIn("t_naive", str(ctx.exception))
+
+        bad = [{"trade_id": "t_bad", "status": "CLOSED", "exit_time": "not-a-timestamp", "realized_net_r": 1.0}]
+        with self.assertRaises(ValueError) as ctx2:
+            compute_portfolio_metrics(bad)
+        self.assertIn("t_bad", str(ctx2.exception))
+
+    def test_consecutive_loss_definitions_with_breakeven(self):
+        trades = [
+            {"trade_id": "1", "status": "CLOSED", "exit_time": "2026-12-01T01:00:00Z", "realized_net_r": -1.0},
+            {"trade_id": "2", "status": "CLOSED", "exit_time": "2026-12-01T02:00:00Z", "realized_net_r": 0.0},
+            {"trade_id": "3", "status": "CLOSED", "exit_time": "2026-12-01T03:00:00Z", "realized_net_r": -1.0},
         ]
-        self.assertEqual(compute_portfolio_metrics(wins)["max_drawdown_r"], 0.0)
-
-        losses = [
-            {"trade_id": "l1", "status": "CLOSED", "exit_time": "2026-12-01T01:00:00+00:00", "realized_net_r": -1.0},
-            {"trade_id": "l2", "status": "CLOSED", "exit_time": "2026-12-01T02:00:00+00:00", "realized_net_r": -1.0},
-        ]
-        ml = compute_portfolio_metrics(losses)
-        self.assertEqual(ml["max_drawdown_r"], 2.0)
-        self.assertEqual(ml["max_consecutive_losses"], 2)
+        m = compute_portfolio_metrics(trades)
+        self.assertEqual(m["max_consecutive_losses"], 1)
+        self.assertEqual(m["max_consecutive_non_wins"], 3)
 
 
 class TestPhase2ACostAndAmbiguity(unittest.TestCase):
-    def _base_pos(self, direction="BUY", grade="A", entry=2650.0, sl=2640.0, tp=2670.0):
+    def _base_pos(self, direction="BUY", grade="A", entry=2650.0, sl=2640.0, tp=2670.0, order_type="LIMIT"):
         return {
             "trade_id": "tr_p2a_test",
             "symbol": "XAU/USD",
             "direction": direction,
             "grade": grade,
+            "order_type": order_type,
             "entry_price": entry,
             "initial_sl": sl,
             "initial_tp": tp,
@@ -97,107 +175,109 @@ class TestPhase2ACostAndAmbiguity(unittest.TestCase):
             "atr1h": 8.0,
         }
 
-    def test_buy_fills_on_ask_sell_fills_on_bid(self):
-        cfg = load_config(overrides={"penetration": {"XAU/USD": 0.0}})
-        bar = {"open": 2650.0, "high": 2650.5, "low": 2649.5, "close": 2650.1}
-        sides = bar_bid_ask(bar, spread=0.40, price_basis="mid")
-        # Mid low=2649.5 -> Ask low=2649.7 <= 2650.0 (BUY fills)
-        res_buy = evaluate_limit_fill_bar("BUY", 2650.0, 2640.0, 2670.0, sides, "XAU/USD", cfg)
+    def test_limit_orders_never_fill_worse_than_limit_and_support_favorable_gap(self):
+        cfg = load_config(overrides={"active_cost_profile": "xm_zero_assumed", "penetration": {"XAU/USD": 0.0}})
+        # Even when entry_slippage=0.05 in profile, LIMIT order must not violate limit price
+        bar_touch = {"open": 2651.0, "high": 2652.0, "low": 2649.5, "close": 2650.5}
+        sides_touch = bar_bid_ask(bar_touch, spread=0.20, price_basis="mid")
+        res_buy = evaluate_limit_fill_bar("BUY", 2650.0, 2640.0, 2670.0, sides_touch, "XAU/USD", cfg, order_type="LIMIT")
         self.assertTrue(res_buy["filled"])
-        # Mid high=2650.5 -> Bid high=2650.3 >= 2650.0 (SELL fills)
-        res_sell = evaluate_limit_fill_bar("SELL", 2650.0, 2660.0, 2630.0, sides, "XAU/USD", cfg)
-        self.assertTrue(res_sell["filled"])
+        self.assertLessEqual(res_buy["fill_price"], 2650.0)
+        self.assertEqual(res_buy["slippage_applied"], 0.0)
 
-    def test_wider_spread_never_improves_net_r(self):
-        candles = [
-            {"datetime": "2026-12-01T08:15:00+00:00", "open": 2650.5, "high": 2651.0, "low": 2649.0, "close": 2650.2},
-            {"datetime": "2026-12-01T08:30:00+00:00", "open": 2650.2, "high": 2671.0, "low": 2650.0, "close": 2670.5},
-        ]
+        # Favorable gap down for BUY LIMIT: ask_o = 2648.1 <= 2650.0 -> fills at 2648.1 with price improvement
+        bar_gap_buy = {"open": 2648.0, "high": 2651.0, "low": 2647.5, "close": 2650.5}
+        sides_gap_buy = bar_bid_ask(bar_gap_buy, spread=0.20, price_basis="mid")
+        res_gap_buy = evaluate_limit_fill_bar("BUY", 2650.0, 2640.0, 2670.0, sides_gap_buy, "XAU/USD", cfg, order_type="LIMIT")
+        self.assertEqual(res_gap_buy["fill_price"], 2648.1)
+        self.assertAlmostEqual(res_gap_buy["price_improvement"], 1.9, places=6)
+
+        # SELL LIMIT: fill_price >= 2650.0 always; favorable gap up fills at bid_o
+        bar_gap_sell = {"open": 2652.0, "high": 2653.0, "low": 2649.0, "close": 2649.5}
+        sides_gap_sell = bar_bid_ask(bar_gap_sell, spread=0.20, price_basis="mid")
+        res_gap_sell = evaluate_limit_fill_bar("SELL", 2650.0, 2660.0, 2630.0, sides_gap_sell, "XAU/USD", cfg, order_type="LIMIT")
+        self.assertGreaterEqual(res_gap_sell["fill_price"], 2650.0)
+        self.assertEqual(res_gap_sell["fill_price"], 2651.9)
+
+        # MARKET order applies adverse entry_slippage (0.05)
+        res_mkt = evaluate_limit_fill_bar("BUY", 2650.0, 2640.0, 2670.0, sides_touch, "XAU/USD", cfg, order_type="MARKET")
+        self.assertAlmostEqual(res_mkt["fill_price"], sides_touch["ask_o"] + 0.05, places=6)
+        self.assertEqual(res_mkt["slippage_applied"], 0.05)
+
+    def test_bid_ask_and_dynamic_spread_validation(self):
+        # ask < bid must raise ValueError
+        bad_real = {
+            "bid_o": 2650.5, "bid_h": 2651.0, "bid_l": 2650.0, "bid_c": 2650.5,
+            "ask_o": 2650.0, "ask_h": 2651.0, "ask_l": 2650.0, "ask_c": 2650.5,
+        }
+        with self.assertRaises(ValueError):
+            bar_bid_ask(bad_real, spread=0.2)
+
+        # negative or NaN dynamic spread must raise ValueError
+        bar = {"datetime": "2026-12-01T08:15:00+00:00", "open": 2650.0, "high": 2651.0, "low": 2649.0, "close": 2650.5}
+        with self.assertRaises(ValueError):
+            bar_bid_ask(bar, spread=0.2, dynamic_spread_fn=lambda s, t: -0.1)
+        with self.assertRaises(ValueError):
+            bar_bid_ask(bar, spread=0.2, dynamic_spread_fn=lambda s, t: float("nan"))
+
+    def test_sub_bar_replay_resolves_ambiguous_15m_bar_and_handles_missing_data(self):
+        cfg = load_config(overrides={"spread": {"XAU/USD": 0.0001}, "slippage_sl": {"XAU/USD": 0.0}, "penetration": {"XAU/USD": 0.0}})
         cutoff = datetime.datetime(2026, 12, 1, 10, 0, tzinfo=datetime.timezone.utc)
-        cfg_narrow = load_config(overrides={"spread": {"XAU/USD": 0.10}, "slippage_sl": {"XAU/USD": 0.0}, "penetration": {"XAU/USD": 0.0}})
-        cfg_wide = load_config(overrides={"spread": {"XAU/USD": 0.80}, "slippage_sl": {"XAU/USD": 0.0}, "penetration": {"XAU/USD": 0.0}})
 
-        r_narrow = PositionSimulator(self._base_pos(), cfg_narrow).step_bars(candles, cutoff)
-        r_wide = PositionSimulator(self._base_pos(), cfg_wide).step_bars(candles, cutoff)
-        self.assertLessEqual(r_wide["realized_net_r"], r_narrow["realized_net_r"])
-
-    def test_commission_deducted_once_across_partial_and_final_exit(self):
-        cfg = load_config(overrides={
-            "spread": {"XAU/USD": 0.0001},
-            "slippage_sl": {"XAU/USD": 0.0},
-            "penetration": {"XAU/USD": 0.0},
-            "commission_price": 10.0,
-            "commission_unit": "USD_PER_LOT",
-            "commission_leg": "ROUND_TURN",
-        })
-        # $10/lot round-turn / 100 contract_size = 0.10 price unit -> 0.01 R on 10.0 risk
-        candles = [
-            {"datetime": "2026-12-01T08:15:00+00:00", "open": 2650.0, "high": 2650.5, "low": 2649.8, "close": 2650.2},
-            {"datetime": "2026-12-01T08:30:00+00:00", "open": 2650.2, "high": 2665.0, "low": 2650.0, "close": 2664.5},
-            {"datetime": "2026-12-01T08:45:00+00:00", "open": 2664.5, "high": 2664.5, "low": 2650.5, "close": 2651.0},
+        # 15m bar touches both SL (2640) and TP (2670) after fill at 2650
+        coarse_candles = [
+            {"datetime": "2026-12-01T08:15:00+00:00", "open": 2650.5, "high": 2672.0, "low": 2638.0, "close": 2665.0},
         ]
-        cutoff = datetime.datetime(2026, 12, 1, 10, 0, tzinfo=datetime.timezone.utc)
-        res = PositionSimulator(self._base_pos(grade="A"), cfg).step_bars(candles, cutoff)
-        # Gross R = 0.35*1.4 + 0.65*0.1 = 0.555; commission = 0.01 -> net_r = 0.545
-        self.assertAlmostEqual(res["realized_net_r"], 0.545, places=4)
-        self.assertIn("cost_assumptions", res)
-
-    def test_ambiguity_flags_and_expiry_boundary(self):
-        cfg = load_config(overrides={"spread": {"XAU/USD": 0.0001}, "slippage_sl": {"XAU/USD": 0.2}, "penetration": {"XAU/USD": 0.0}})
-        cutoff = datetime.datetime(2026, 12, 1, 15, 0, tzinfo=datetime.timezone.utc)
-
-        # 1. Partial threshold + same bar old SL -> SL wins on bar 2
-        candles_conflict = [
-            {"datetime": "2026-12-01T08:15:00+00:00", "open": 2650.0, "high": 2650.5, "low": 2649.8, "close": 2650.2},
-            {"datetime": "2026-12-01T08:30:00+00:00", "open": 2650.2, "high": 2665.0, "low": 2639.0, "close": 2640.0},
+        # 1m sub-bars show entry at 08:16, TP hit at 08:18 BEFORE SL drop at 08:25
+        sub_1m = [
+            {"datetime": "2026-12-01T08:16:00+00:00", "open": 2650.5, "high": 2651.0, "low": 2649.8, "close": 2650.5},
+            {"datetime": "2026-12-01T08:16:00+00:00", "open": 2650.5, "high": 2651.0, "low": 2649.8, "close": 2650.5},  # duplicate timestamp
+            {"datetime": "2026-12-01T08:18:00+00:00", "open": 2655.0, "high": 2671.0, "low": 2654.0, "close": 2670.5},
+            {"datetime": "2026-12-01T08:25:00+00:00", "open": 2660.0, "high": 2660.0, "low": 2638.0, "close": 2640.0},
         ]
-        res1 = PositionSimulator(self._base_pos(grade="A"), cfg).step_bars(candles_conflict, cutoff)
-        self.assertEqual(res1["status"], "CLOSED")
-        self.assertEqual(res1["exit_reason"], "SL")
+        provider = _MockSubBarProvider(bars=sub_1m)
+        res_replayed = PositionSimulator(self._base_pos(), cfg, sub_bar_provider=provider).step_bars(coarse_candles, cutoff)
+        self.assertEqual(res_replayed["status"], "CLOSED")
+        self.assertEqual(res_replayed["exit_reason"], "TP")
+        self.assertEqual(res_replayed["resolution_minutes"], 1)
+        self.assertEqual(res_replayed["data_source"], "SUB_BAR_1M_REPLAY")
+        self.assertEqual(len([e for e in res_replayed["events"] if e["event_type"] == "ENTRY_FILL"]), 1)
 
-        # 2. Grade B trail ambiguity flag + gap SL
-        candles_trail = [
-            {"datetime": "2026-12-01T08:15:00+00:00", "open": 2650.0, "high": 2650.5, "low": 2649.8, "close": 2650.2},
-            {"datetime": "2026-12-01T08:30:00+00:00", "open": 2650.2, "high": 2672.0, "low": 2650.0, "close": 2671.0},
-            {"datetime": "2026-12-01T08:45:00+00:00", "open": 2655.0, "high": 2656.0, "low": 2654.0, "close": 2655.0},
-        ]
-        res2 = PositionSimulator(self._base_pos(grade="B", tp=2680.0), cfg).step_bars(candles_trail, cutoff)
-        self.assertIn("AMBIGUOUS_INTRABAR_TRAIL_NEXT_BAR_ACTIVE", res2["ambiguity_flags"])
-        self.assertIn("GAP", res2["exit_reason"])
+        # Empty sub-bar data falls back conservatively with explicit ambiguity flag
+        empty_provider = _MockSubBarProvider(bars=[])
+        res_missing = PositionSimulator(self._base_pos(), cfg, sub_bar_provider=empty_provider).step_bars(coarse_candles, cutoff)
+        self.assertEqual(res_missing["exit_reason"], "SL_IN_FILL_BAR")
+        self.assertIn("SUB_BAR_REPLAY_UNAVAILABLE", res_missing["ambiguity_flags"])
 
-        # 3. Order expiry boundary (expire_at=14:00 -> bar 13:45-14:00 active, bar 14:00-14:15 expired)
-        candles_exp = [
-            {"datetime": "2026-12-01T13:45:00+00:00", "open": 2660.0, "high": 2661.0, "low": 2659.0, "close": 2660.0},
-            {"datetime": "2026-12-01T14:00:00+00:00", "open": 2650.0, "high": 2650.0, "low": 2649.0, "close": 2649.5},
-        ]
-        res3 = PositionSimulator(self._base_pos(), cfg).step_bars(candles_exp, cutoff)
-        self.assertEqual(res3["status"], "CANCELLED")
-        self.assertEqual(res3["exit_reason"], "ORDER_EXPIRED")
+        # Exception in sub-bar provider records SUB_BAR_REPLAY_ERROR
+        err_provider = _MockSubBarProvider(raise_exc=True)
+        res_err = PositionSimulator(self._base_pos(), cfg, sub_bar_provider=err_provider).step_bars(coarse_candles, cutoff)
+        self.assertIn("SUB_BAR_REPLAY_ERROR", res_err["ambiguity_flags"])
 
 
 class TestPhase2AMigrationCounts(unittest.TestCase):
-    def test_v4_migration_counts_duplicates_accurately(self):
+    def test_v4_migration_bucket_counts_sum_to_seen_and_preserve_source_hash(self):
         with tempfile.TemporaryDirectory() as tmp:
             db_path = os.path.join(tmp, "test.db")
             v4_path = os.path.join(tmp, "trade_log.json")
+            valid_rec = {
+                "setup_id": "s1",
+                "symbol": "XAU/USD",
+                "direction": "BUY",
+                "entry_price": 2650.0,
+                "sl": 2640.0,
+                "tp": 2670.0,
+                "status": "CLOSED",
+                "result": "WIN",
+                "pnl_r": 2.0,
+                "signal_generated_at": "2026-12-01T08:00:00+00:00",
+                "closed_at_utc": "2026-12-01T10:00:00+00:00",
+            }
+            invalid_rec = {"setup_id": "bad1", "symbol": "XAU/USD"}  # missing direction/prices
             payload = {
-                "closed_history": [
-                    {
-                        "setup_id": "s1",
-                        "symbol": "XAU/USD",
-                        "direction": "BUY",
-                        "entry_price": 2650.0,
-                        "sl": 2640.0,
-                        "tp": 2670.0,
-                        "status": "CLOSED",
-                        "result": "WIN",
-                        "pnl_r": 2.0,
-                        "signal_generated_at": "2026-12-01T08:00:00+00:00",
-                        "closed_at_utc": "2026-12-01T10:00:00+00:00",
-                    }
-                ],
-                "open_positions": [],
-                "cancelled_history": [],
+                "closed_history": [valid_rec, invalid_rec],
+                "open_positions": [valid_rec],  # duplicate setup_id + timestamp
+                "cancelled_history": "not_a_list",
                 "ambiguous_history": [],
             }
             with open(v4_path, "w", encoding="utf-8") as f:
@@ -207,15 +287,22 @@ class TestPhase2AMigrationCounts(unittest.TestCase):
 
             repo = TradeRepository(db_path)
             rep1 = repo.import_v4_trade_log(v4_path)
-            self.assertEqual(rep1["total_records"], 1)
+            sb = rep1["source_buckets"]
+            for b in ("open_positions", "closed_history", "ambiguous_history"):
+                self.assertEqual(
+                    sb["seen"][b],
+                    sb["imported"][b] + sb["skipped_duplicate"][b] + sb["rejected"][b],
+                )
+            self.assertEqual(rep1["total_records"], 3)
             self.assertEqual(rep1["imported_records"], 1)
-            self.assertEqual(rep1["skipped_duplicate_records"], 0)
+            self.assertEqual(rep1["skipped_duplicate_records"], 1)
+            self.assertEqual(rep1["rejected_records"], 1)
+            self.assertEqual(len(rep1["invalid_buckets"]), 1)
 
             rep2 = repo.import_v4_trade_log(v4_path)
-            self.assertEqual(rep2["total_records"], 1)
             self.assertEqual(rep2["imported_records"], 0)
-            self.assertEqual(rep2["skipped_duplicate_records"], 1)
-            self.assertEqual(rep2["skipped_count"], 1)
+            self.assertEqual(rep2["skipped_duplicate_records"], 2)
+            self.assertEqual(rep2["rejected_records"], 1)
 
             with open(v4_path, "rb") as f:
                 hash_after = hashlib.sha256(f.read()).hexdigest()

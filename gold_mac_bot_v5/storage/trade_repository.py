@@ -155,6 +155,7 @@ class TradeRepository:
         skipped_duplicate = 0
         rejected = 0
         rejected_details = []
+        invalid_buckets = []
         source_buckets = {
             "seen": {b: (len(r) if isinstance(r, list) else 0) for b, r in buckets},
             "imported": {b: 0 for b, _ in buckets},
@@ -168,12 +169,13 @@ class TradeRepository:
             with conn:
                 for bucket_name, rows in buckets:
                     if not isinstance(rows, list):
-                        rejected += 1
+                        invalid_buckets.append({"bucket": bucket_name, "type": type(rows).__name__})
                         continue
                     for idx, p in enumerate(rows):
                         try:
                             if not isinstance(p, dict) or "symbol" not in p or "direction" not in p:
                                 rejected += 1
+                                source_buckets["rejected"][bucket_name] += 1
                                 rejected_details.append({"bucket": bucket_name, "idx": idx, "reason": "必須キー欠損"})
                                 continue
 
@@ -183,6 +185,7 @@ class TradeRepository:
                             risk_price = abs(entry - sl)
                             if risk_price <= 0:
                                 rejected += 1
+                                source_buckets["rejected"][bucket_name] += 1
                                 rejected_details.append({"bucket": bucket_name, "idx": idx, "reason": "リスク幅が0以下"})
                                 continue
 
@@ -335,6 +338,7 @@ class TradeRepository:
                                 )
                         except Exception as e:
                             rejected += 1
+                            source_buckets["rejected"][bucket_name] += 1
                             rejected_details.append({"bucket": bucket_name, "idx": idx, "reason": str(e)})
 
                 run_id = f"mig_{uuid.uuid4().hex[:12]}"
@@ -347,6 +351,7 @@ class TradeRepository:
                     "rejected_records": rejected,
                     "skipped_count": skipped_duplicate,
                     "source_buckets": source_buckets,
+                    "invalid_buckets": invalid_buckets,
                     "rejected_details": rejected_details[:20],
                 }
                 conn.execute(
