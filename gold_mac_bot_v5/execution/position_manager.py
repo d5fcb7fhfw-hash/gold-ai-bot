@@ -1,15 +1,33 @@
 # -*- coding: utf-8 -*-
 import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 from config import ConfigSnapshot, ENGINE_VERSION
 from data.normalizer import ceil_to_bar_utc, ensure_utc, parse_timestamp_utc
-from execution.fill_model import bar_bid_ask, compute_stop_exit_price, evaluate_limit_fill_bar
+from execution.fill_model import (
+    SubBarReplayProvider,
+    bar_bid_ask,
+    compute_stop_exit_price,
+    compute_tp_exit_price,
+    evaluate_limit_fill_bar,
+)
 
 
 class PositionSimulator:
-    def __init__(self, position: Dict[str, Any], cfg: ConfigSnapshot):
+    def __init__(
+        self,
+        position: Dict[str, Any],
+        cfg: ConfigSnapshot,
+        dynamic_spread_fn: Optional[Callable[[str, str], float]] = None,
+        data_source: str = "SYNTHETIC_BAR",
+        sub_bar_provider: Optional[SubBarReplayProvider] = None,
+    ):
         self.pos = position
         self.cfg = cfg
+        self.dynamic_spread_fn = dynamic_spread_fn
+        self.data_source = str(position.get("data_source") or data_source)
+        self.sub_bar_provider = sub_bar_provider
+        self.resolution_minutes = int(position.get("resolution_minutes", 15))
+
         self.symbol = position["symbol"]
         self.direction = position["direction"]
         self.entry_price = float(position["entry_price"])
@@ -39,6 +57,10 @@ class PositionSimulator:
 
         self.events: List[Dict[str, Any]] = list(position.get("events", []))
         self.ambiguity_flags: List[str] = list(position.get("ambiguity_flags", []))
+        self.last_cost_assumptions: Dict[str, Any] = self.cfg.get_cost_metadata(
+            self.symbol,
+            spread_mode="DYNAMIC_INJECTED" if self.dynamic_spread_fn else "FIXED_FALLBACK",
+        )
 
         sig_dt = parse_timestamp_utc(position["entry_signal_at"])
         self.sim_start_utc = parse_timestamp_utc(
@@ -50,6 +72,10 @@ class PositionSimulator:
         self.last_checked_utc = (
             parse_timestamp_utc(position["last_checked"]) if position.get("last_checked") else self.sim_start_utc
         )
+
+    def _add_ambiguity(self, flag: str) -> None:
+        if flag not in self.ambiguity_flags:
+            self.ambiguity_flags.append(flag)
 
     def _record_event(
         self,
@@ -63,6 +89,10 @@ class PositionSimulator:
     ) -> None:
         ev_idx = len(self.events) + 1
         trade_id = self.pos.get("trade_id", "sim_trade")
+        merged_meta = dict(meta or {})
+        merged_meta.setdefault("cost_assumptions", dict(self.last_cost_assumptions))
+        merged_meta.setdefault("resolution_minutes", self.resolution_minutes)
+        merged_meta.setdefault("data_source", self.data_source)
         self.events.append({
             "event_id": f"{trade_id}_ev_{ev_idx:03d}",
             "trade_id": trade_id,
@@ -74,7 +104,7 @@ class PositionSimulator:
             "realized_pnl": round(gross_r * self.initial_risk_price, 5),
             "realized_r": round(gross_r, 4),
             "event_reason": reason,
-            "metadata": meta or {},
+            "metadata": merged_meta,
         })
 
     def _execute_partial_close(self, exit_price: float, fraction: float, ts_iso: str, reason: str) -> None:
@@ -86,7 +116,15 @@ class PositionSimulator:
         self.realized_gross_r += gross_r
         self.realized_gross_price += price_diff * actual_frac
         self.remaining_fraction = round(max(0.0, self.remaining_fraction - actual_frac), 6)
-        self._record_event("PARTIAL_CLOSE", ts_iso, exit_price, actual_frac, gross_r, reason)
+        self._record_event(
+            "PARTIAL_CLOSE",
+            ts_iso,
+            exit_price,
+            actual_frac,
+            gross_r,
+            reason,
+            meta={"ambiguous_intrabar": self.resolution_minutes > 1},
+        )
 
     def _finalize(self, terminal_status: str, exit_price: Optional[float], ts_iso: str, reason: str) -> Dict[str, Any]:
         if terminal_status == "CLOSED" and self.remaining_fraction > 0 and exit_price is not None:
@@ -101,7 +139,7 @@ class PositionSimulator:
         elif terminal_status == "AMBIGUOUS":
             self._record_event("AMBIGUOUS_EXIT", ts_iso, exit_price, self.remaining_fraction, 0.0, reason)
 
-        comm_price = float(self.cfg.params.get("commission_price", 0.0))
+        comm_price = self.cfg.get_commission_in_price_units(self.symbol)
         comm_r = (comm_price / self.initial_risk_price) if terminal_status == "CLOSED" else 0.0
         net_r = round(self.realized_gross_r - comm_r, 4) if terminal_status == "CLOSED" else 0.0
         net_price = round(self.realized_gross_price - (comm_price if terminal_status == "CLOSED" else 0.0), 5)
@@ -135,6 +173,9 @@ class PositionSimulator:
             "mfe_capture_ratio": mfe_capture,
             "giveback_r": giveback_r,
             "ambiguity_flags": self.ambiguity_flags,
+            "resolution_minutes": self.resolution_minutes,
+            "data_source": self.data_source,
+            "cost_assumptions": dict(self.last_cost_assumptions),
             "events": self.events,
             "engine_version": ENGINE_VERSION,
         })
@@ -151,7 +192,9 @@ class PositionSimulator:
         spread = self.cfg.get_spread(self.symbol)
         slippage = self.cfg.get_slippage(self.symbol)
         basis = self.cfg.params.get("price_basis", "mid")
+        tp_policy = self.cfg.params.get("tp_limit_policy", "EXACT_NO_POSITIVE_SLIPPAGE")
         delta = datetime.timedelta(minutes=bar_minutes)
+        self.resolution_minutes = bar_minutes
 
         for bar in candles:
             t0 = parse_timestamp_utc(bar["datetime"])
@@ -162,7 +205,12 @@ class PositionSimulator:
                 break
 
             ts_iso = t1.isoformat()
-            sides = bar_bid_ask(bar, spread, basis)
+            sides = bar_bid_ask(bar, spread, basis, dynamic_spread_fn=self.dynamic_spread_fn, symbol=self.symbol)
+            self.last_cost_assumptions = self.cfg.get_cost_metadata(
+                self.symbol,
+                spread_used=sides.get("spread_used", spread),
+                spread_mode="DYNAMIC_INJECTED" if self.dynamic_spread_fn else "FIXED_FALLBACK",
+            )
             self.last_checked_utc = t1
             self.pos["last_checked"] = ts_iso
 
@@ -179,6 +227,7 @@ class PositionSimulator:
                     self.symbol,
                     self.cfg,
                     granularity_minutes=bar_minutes,
+                    data_source=self.data_source,
                 )
                 if fill_res["filled"]:
                     self.status = "OPEN"
@@ -187,7 +236,8 @@ class PositionSimulator:
                     self.pos["entry_price"] = self.entry_price
                     self.pos["entry_filled_at"] = ts_iso
                     self.pos["status"] = "OPEN"
-                    self.ambiguity_flags.extend(fill_res["ambiguity_flags"])
+                    for flg in fill_res["ambiguity_flags"]:
+                        self._add_ambiguity(flg)
 
                     if fill_res["mae_price"] > self.mae_price:
                         self.mae_price = fill_res["mae_price"]
@@ -243,7 +293,7 @@ class PositionSimulator:
                     sides["bid_l"] < self.initial_tp if self.direction == "BUY" else sides["ask_h"] > self.initial_tp
                 )
                 if beyond_open and not dipped:
-                    self.ambiguity_flags.append("AMBIGUOUS_TP_AFTER_FILL_NOT_CONFIRMABLE")
+                    self._add_ambiguity("AMBIGUOUS_TP_AFTER_FILL_NOT_CONFIRMABLE")
                     return self._finalize("AMBIGUOUS", self.initial_tp, ts_iso, "AMBIGUOUS_TP_AFTER_FILL")
                 self.fill_bar_tp_unresolved = False
                 self.pos["fill_bar_tp_unresolved"] = False
@@ -252,7 +302,7 @@ class PositionSimulator:
 
             if hit_sl:
                 if hit_tp:
-                    self.ambiguity_flags.append("AMBIGUOUS_INTRABAR_SL_AND_TP")
+                    self._add_ambiguity("AMBIGUOUS_INTRABAR_SL_AND_TP")
                 px, gap = compute_stop_exit_price(self.direction, self.active_sl, sides, slippage)
                 reason = "TRAIL_SL" if self.trailing_active else ("BE_SL" if self.be_moved else "SL")
                 if gap:
@@ -260,7 +310,8 @@ class PositionSimulator:
                 return self._finalize("CLOSED", px, ts_iso, reason)
 
             if hit_tp and not (self.grade == "B" and self.trailing_active):
-                return self._finalize("CLOSED", self.initial_tp, ts_iso, "TP")
+                tp_px, _ = compute_tp_exit_price(self.direction, self.initial_tp, sides, tp_policy)
+                return self._finalize("CLOSED", tp_px, ts_iso, "TP")
 
             if enable_dynamic_exit:
                 bar_best_r = bar_mfe / self.initial_risk_price
@@ -275,6 +326,8 @@ class PositionSimulator:
                     trig_r = float(self.cfg.params["a_partial_r" if self.grade == "A" else "b_partial_r"])
                     p_frac = float(self.cfg.params["a_partial_frac" if self.grade == "A" else "b_partial_frac"])
                     if bar_best_r >= trig_r:
+                        if bar_minutes > 1:
+                            self._add_ambiguity("AMBIGUOUS_INTRABAR_PARTIAL_ORDER")
                         partial_px = (
                             self.entry_price + trig_r * self.initial_risk_price
                             if self.direction == "BUY"
@@ -285,6 +338,8 @@ class PositionSimulator:
                         self.pos["partial_done"] = True
 
                 if not self.be_moved and bar_best_r >= float(self.cfg.params["be_min_r"]):
+                    if bar_minutes > 1:
+                        self._add_ambiguity("AMBIGUOUS_INTRABAR_BE_NEXT_BAR_ACTIVE")
                     buf = float(self.cfg.params["be_buffer_r"]) * self.initial_risk_price
                     new_sl = self.entry_price + buf if self.direction == "BUY" else self.entry_price - buf
                     if (self.direction == "BUY" and new_sl > self.active_sl) or (
@@ -297,6 +352,8 @@ class PositionSimulator:
                         self._record_event("STOP_MOVE", ts_iso, self.active_sl, self.remaining_fraction, 0.0, "BE_MOVE")
 
                 if self.grade == "B" and bar_best_r >= float(self.cfg.params["b_trail_start_r"]):
+                    if bar_minutes > 1:
+                        self._add_ambiguity("AMBIGUOUS_INTRABAR_TRAIL_NEXT_BAR_ACTIVE")
                     atr_val = float(self.pos.get("atr1h") or self.initial_risk_price)
                     mult = float(self.cfg.params["atr_trail_multiplier"])
                     if self.direction == "BUY":
@@ -328,6 +385,9 @@ class PositionSimulator:
             "mae_r": round(self.mae_price / self.initial_risk_price, 4),
             "mfe_r": round(self.mfe_price / self.initial_risk_price, 4),
             "ambiguity_flags": self.ambiguity_flags,
+            "resolution_minutes": self.resolution_minutes,
+            "data_source": self.data_source,
+            "cost_assumptions": dict(self.last_cost_assumptions),
             "events": self.events,
         })
         return self.pos

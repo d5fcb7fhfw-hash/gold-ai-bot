@@ -150,15 +150,26 @@ class TradeRepository:
             ("ambiguous_history", raw.get("ambiguous_history", [])),
         ]
 
+        total_records = sum(len(rows) for _, rows in buckets if isinstance(rows, list))
         imported = 0
+        skipped_duplicate = 0
         rejected = 0
         rejected_details = []
+        source_buckets = {
+            "seen": {b: (len(r) if isinstance(r, list) else 0) for b, r in buckets},
+            "imported": {b: 0 for b, _ in buckets},
+            "skipped_duplicate": {b: 0 for b, _ in buckets},
+            "rejected": {b: 0 for b, _ in buckets},
+        }
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         conn = self._conn()
         try:
             with conn:
                 for bucket_name, rows in buckets:
+                    if not isinstance(rows, list):
+                        rejected += 1
+                        continue
                     for idx, p in enumerate(rows):
                         try:
                             if not isinstance(p, dict) or "symbol" not in p or "direction" not in p:
@@ -272,6 +283,10 @@ class TradeRepository:
                             cur_chk = conn.execute("SELECT changes() AS c;").fetchone()
                             if cur_chk and cur_chk["c"] > 0:
                                 imported += 1
+                                source_buckets["imported"][bucket_name] += 1
+                            else:
+                                skipped_duplicate += 1
+                                source_buckets["skipped_duplicate"][bucket_name] += 1
 
                             if fill_iso:
                                 conn.execute(
@@ -326,8 +341,12 @@ class TradeRepository:
                 report = {
                     "source_path": v4_log_path,
                     "source_sha256": src_hash,
+                    "total_records": total_records,
                     "imported_records": imported,
+                    "skipped_duplicate_records": skipped_duplicate,
                     "rejected_records": rejected,
+                    "skipped_count": skipped_duplicate,
+                    "source_buckets": source_buckets,
                     "rejected_details": rejected_details[:20],
                 }
                 conn.execute(
@@ -343,7 +362,7 @@ class TradeRepository:
                         src_hash,
                         MIGRATOR_VERSION,
                         imported,
-                        0,
+                        skipped_duplicate,
                         rejected,
                         "COMPLETED",
                         json.dumps(report, ensure_ascii=False),

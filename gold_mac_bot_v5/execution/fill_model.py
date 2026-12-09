@@ -1,23 +1,52 @@
 # -*- coding: utf-8 -*-
-from typing import Dict
+from typing import Any, Callable, Dict, List, Optional, Protocol
 from config import ConfigSnapshot
 
 
-def bar_bid_ask(bar: Dict, spread: float, price_basis: str = "mid") -> Dict[str, float]:
+class SubBarReplayProvider(Protocol):
+    """Interface for replaying 1-minute or tick sub-bars on ambiguous coarse bars."""
+
+    def fetch_sub_bars(
+        self,
+        symbol: str,
+        start_utc_iso: str,
+        end_utc_iso: str,
+        target_minutes: int = 1,
+    ) -> List[Dict[str, Any]]:
+        ...
+
+
+def bar_bid_ask(
+    bar: Dict,
+    spread: float,
+    price_basis: str = "mid",
+    dynamic_spread_fn: Optional[Callable[[str, str], float]] = None,
+    symbol: str = "XAU/USD",
+) -> Dict[str, float]:
     if all(k in bar for k in ("bid_o", "bid_h", "bid_l", "bid_c", "ask_o", "ask_h", "ask_l", "ask_c")):
-        return {k: float(bar[k]) for k in ("bid_o", "bid_h", "bid_l", "bid_c", "ask_o", "ask_h", "ask_l", "ask_c")}
+        out = {k: float(bar[k]) for k in ("bid_o", "bid_h", "bid_l", "bid_c", "ask_o", "ask_h", "ask_l", "ask_c")}
+        out["spread_used"] = max(0.0, out["ask_c"] - out["bid_c"])
+        return out
 
     o, h, l, cl = float(bar["open"]), float(bar["high"]), float(bar["low"]), float(bar["close"])
-    bar_sp = float(bar["spread"]) if bar.get("spread") is not None else spread
+    if bar.get("spread") is not None:
+        bar_sp = float(bar["spread"])
+    elif dynamic_spread_fn is not None and bar.get("datetime") is not None:
+        bar_sp = float(dynamic_spread_fn(symbol, str(bar["datetime"])))
+    else:
+        bar_sp = float(spread)
+
     if price_basis == "bid":
         return {
             "bid_o": o, "bid_h": h, "bid_l": l, "bid_c": cl,
             "ask_o": o + bar_sp, "ask_h": h + bar_sp, "ask_l": l + bar_sp, "ask_c": cl + bar_sp,
+            "spread_used": bar_sp,
         }
     hs = bar_sp / 2.0
     return {
         "bid_o": o - hs, "bid_h": h - hs, "bid_l": l - hs, "bid_c": cl - hs,
         "ask_o": o + hs, "ask_h": h + hs, "ask_l": l + hs, "ask_c": cl + hs,
+        "spread_used": bar_sp,
     }
 
 
@@ -30,8 +59,10 @@ def evaluate_limit_fill_bar(
     symbol: str,
     cfg: ConfigSnapshot,
     granularity_minutes: int = 15,
+    data_source: str = "SYNTHETIC_BAR",
 ) -> Dict:
     pen = cfg.get_penetration(symbol)
+    entry_slip = cfg.get_entry_slippage(symbol)
     out = {
         "filled": False,
         "fill_price": None,
@@ -44,13 +75,15 @@ def evaluate_limit_fill_bar(
         "mfe_lower_price": 0.0,
         "mfe_upper_price": 0.0,
         "resolution_minutes": granularity_minutes,
+        "data_source": data_source,
+        "cost_assumptions": cfg.get_cost_metadata(symbol, spread_used=sides.get("spread_used")),
     }
 
     if direction == "BUY":
         if sides["ask_o"] <= entry_price:
-            fill_px = sides["ask_o"]
+            fill_px = sides["ask_o"] + entry_slip
         elif sides["ask_l"] <= entry_price - pen:
-            fill_px = entry_price
+            fill_px = entry_price + entry_slip
         else:
             if sides["bid_h"] >= tp_price:
                 out["tp_touched_unfilled"] = True
@@ -64,9 +97,9 @@ def evaluate_limit_fill_bar(
         mfe_lower = max(0.0, sides["bid_c"] - fill_px)
     else:
         if sides["bid_o"] >= entry_price:
-            fill_px = sides["bid_o"]
+            fill_px = sides["bid_o"] - entry_slip
         elif sides["bid_h"] >= entry_price + pen:
-            fill_px = entry_price
+            fill_px = entry_price - entry_slip
         else:
             if sides["ask_l"] <= tp_price:
                 out["tp_touched_unfilled"] = True
@@ -116,3 +149,21 @@ def compute_stop_exit_price(
         if sides["ask_o"] >= target_sl:
             return sides["ask_o"] + slippage, True
         return target_sl + slippage, False
+
+
+def compute_tp_exit_price(
+    direction: str,
+    target_tp: float,
+    sides: Dict[str, float],
+    tp_limit_policy: str = "EXACT_NO_POSITIVE_SLIPPAGE",
+) -> tuple[float, bool]:
+    if direction == "BUY":
+        gap = sides["bid_o"] > target_tp
+        if gap and tp_limit_policy == "GAP_FAVORABLE_OPEN":
+            return sides["bid_o"], True
+        return target_tp, gap
+    else:
+        gap = sides["ask_o"] < target_tp
+        if gap and tp_limit_policy == "GAP_FAVORABLE_OPEN":
+            return sides["ask_o"], True
+        return target_tp, gap
