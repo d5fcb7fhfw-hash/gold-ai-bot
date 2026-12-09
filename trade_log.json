@@ -11,7 +11,7 @@
       "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
       "opened_at": "2026-12-09 17:55 JST",
       "opened_at_utc": "2026-12-09T08:55:43.920071+00:00",
-      "last_checked": "2026-12-09T12:15:00+00:00",
+      "last_checked": "2026-12-09T14:30:00+00:00",
       "expire_hours": 4,
       "features": {
         "grade": "A",
@@ -32,10 +32,44 @@
         "confidence": 3
       },
       "mae": 0.00034999999999985043,
-      "mfe": 0.0008799999999999919,
+      "mfe": 0.0012800000000001699,
       "filled_at": "2026-12-09 19:00 JST",
-      "current_price": 1.3034,
-      "unrealized_pnl": 0.0022
+      "current_price": 1.3055,
+      "unrealized_pnl": 0.0044
+    },
+    {
+      "symbol": "XAU/USD",
+      "direction": "BUY",
+      "entry_price": 3769.1036,
+      "tp": 3783.7111,
+      "sl": 3761.4873,
+      "rr_ratio": 1.77,
+      "status": "PENDING",
+      "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
+      "opened_at": "2026-12-09 23:39 JST",
+      "opened_at_utc": "2026-12-09T14:39:19.300197+00:00",
+      "last_checked": "2026-12-09T14:39:19.300197+00:00",
+      "expire_hours": 4,
+      "features": {
+        "grade": "A",
+        "setup": "FVG",
+        "score": 5,
+        "confluence": [
+          "1H構造一致",
+          "ストップ狩り後の反転",
+          "OB+FVG重複",
+          "米ドル強弱一致",
+          "主要時間帯"
+        ],
+        "bias_1h": "up",
+        "bias_4h": "range",
+        "session": "NY",
+        "usd_score": -0.124,
+        "atr15": 6.7584,
+        "atr1h": 14.9428,
+        "tp_target": "アジア高値",
+        "confidence": 3
+      }
     }
   ],
   "closed_history": [
@@ -519,7 +553,7 @@
       "net_r": -1.0
     },
     "2026-12-09": {
-      "signals": 2,
+      "signals": 3,
       "wins": 1,
       "losses": 1,
       "net_r": 1.9
