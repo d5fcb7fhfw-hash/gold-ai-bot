@@ -11,7 +11,7 @@
       "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
       "opened_at": "2026-12-09 17:55 JST",
       "opened_at_utc": "2026-12-09T08:55:43.920071+00:00",
-      "last_checked": "2026-12-09T10:30:00+00:00",
+      "last_checked": "2026-12-09T12:15:00+00:00",
       "expire_hours": 4,
       "features": {
         "grade": "A",
@@ -31,11 +31,11 @@
         "tp_target": "24H高値",
         "confidence": 3
       },
-      "mae": 0.00011999999999989797,
-      "mfe": 0.000360000000000138,
+      "mae": 0.00034999999999985043,
+      "mfe": 0.0008799999999999919,
       "filled_at": "2026-12-09 19:00 JST",
-      "current_price": 1.3026,
-      "unrealized_pnl": 0.0014
+      "current_price": 1.3034,
+      "unrealized_pnl": 0.0022
     }
   ],
   "closed_history": [
