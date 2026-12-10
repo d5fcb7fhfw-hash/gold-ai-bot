@@ -185,6 +185,10 @@ def _recursive_merge(
                 for sub_k, sub_v in v.items():
                     if isinstance(sub_v, dict) and len(sub_v) == 0:
                         raise ValueError(f"Configuration 'cost_profiles.{sub_k}' cannot be empty")
+            if cur_path == "cost_profiles" and isinstance(v, dict):
+                for sub_k, sub_v in v.items():
+                    if isinstance(sub_v, dict) and len(sub_v) == 0:
+                        raise ValueError(f"Configuration 'cost_profiles.{sub_k}' cannot be empty")
             child_allow = allow_unknown_keys or (cur_path == "cost_profiles")
             out[k] = _recursive_merge(bv, v, allow_unknown_keys=child_allow, path=cur_path)
         else:
