@@ -4,7 +4,7 @@
   "tag_counts": {
     "TAG_1": 1,
     "TAG_2": 0,
-    "TAG_3": 3,
+    "TAG_3": 5,
     "TAG_4": 4,
     "TAG_5": 0
   },
@@ -31,7 +31,7 @@
     "date": "2026-12-10",
     "count": 0
   },
-  "last_summary_key": "2026-12-09-pm",
+  "last_summary_key": "2026-12-10-am",
   "last_weekend_key": "6-2026-12-06",
   "alchemist_new_formula": "",
   "last_weekend_study": "2026-12-06 15:26 JST"
