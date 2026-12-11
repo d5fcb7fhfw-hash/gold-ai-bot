@@ -3,22 +3,21 @@
     {
       "symbol": "XAU/USD",
       "direction": "BUY",
-      "entry_price": 3654.1861,
-      "tp": 3681.5732,
-      "sl": 3641.3733,
-      "rr_ratio": 2.04,
+      "entry_price": 3705.4104,
+      "tp": 3732.4556,
+      "sl": 3694.8804,
+      "rr_ratio": 2.44,
       "status": "PENDING",
-      "reason": "ルール判定: 割安/割高ゾーン・ストップ狩り後の反転",
-      "opened_at": "2026-12-11 19:29 JST",
-      "opened_at_utc": "2026-12-11T10:29:09.812076+00:00",
-      "last_checked": "2026-12-11T10:29:09.812076+00:00",
+      "reason": "ルール判定: ストップ狩り後の反転・OB+FVG重複",
+      "opened_at": "2026-12-11 21:12 JST",
+      "opened_at_utc": "2026-12-11T12:12:03.527973+00:00",
+      "last_checked": "2026-12-11T12:12:03.527973+00:00",
       "expire_hours": 4,
       "features": {
         "grade": "A",
-        "setup": "OB",
-        "score": 5,
+        "setup": "FVG",
+        "score": 4,
         "confluence": [
-          "割安/割高ゾーン",
           "ストップ狩り後の反転",
           "OB+FVG重複",
           "米ドル強弱一致",
@@ -27,9 +26,9 @@
         "bias_1h": "range",
         "bias_4h": "down",
         "session": "LONDON",
-        "usd_score": -0.395,
-        "atr15": 9.3114,
-        "atr1h": 22.1715,
+        "usd_score": -0.081,
+        "atr15": 8.3738,
+        "atr1h": 20.9196,
         "tp_target": "15M高値",
         "confidence": 3
       }
@@ -683,6 +682,50 @@
       "mfe_r": 0.0,
       "closed_at": "2026-12-11 19:15 JST",
       "cancel_reason": "未約定のままTP水準に到達"
+    },
+    {
+      "symbol": "XAU/USD",
+      "direction": "BUY",
+      "entry_price": 3654.1861,
+      "tp": 3681.5732,
+      "sl": 3641.3733,
+      "rr_ratio": 2.04,
+      "status": "CANCELLED",
+      "reason": "ルール判定: 割安/割高ゾーン・ストップ狩り後の反転",
+      "opened_at": "2026-12-11 19:29 JST",
+      "opened_at_utc": "2026-12-11T10:29:09.812076+00:00",
+      "last_checked": "2026-12-11T10:30:00+00:00",
+      "expire_hours": 4,
+      "features": {
+        "grade": "A",
+        "setup": "OB",
+        "score": 5,
+        "confluence": [
+          "割安/割高ゾーン",
+          "ストップ狩り後の反転",
+          "OB+FVG重複",
+          "米ドル強弱一致",
+          "主要時間帯"
+        ],
+        "bias_1h": "range",
+        "bias_4h": "down",
+        "session": "LONDON",
+        "usd_score": -0.395,
+        "atr15": 9.3114,
+        "atr1h": 22.1715,
+        "tp_target": "15M高値",
+        "confidence": 3
+      },
+      "mae": 0.0,
+      "mfe": 0.0,
+      "result": "CANCELLED",
+      "close_price": 3654.1861,
+      "pnl": 0.0,
+      "pnl_r": 0.0,
+      "mae_r": 0.0,
+      "mfe_r": 0.0,
+      "closed_at": "2026-12-11 19:30 JST",
+      "cancel_reason": "未約定のままTP水準に到達"
     }
   ],
   "daily": {
@@ -711,7 +754,7 @@
       "net_r": -3.0
     },
     "2026-12-11": {
-      "signals": 2,
+      "signals": 3,
       "wins": 0,
       "losses": 0,
       "net_r": 0.0
