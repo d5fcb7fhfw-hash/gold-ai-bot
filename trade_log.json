@@ -1,5 +1,39 @@
 {
-  "open_positions": [],
+  "open_positions": [
+    {
+      "symbol": "XAU/USD",
+      "direction": "BUY",
+      "entry_price": 3671.1556,
+      "tp": 3688.3008,
+      "sl": 3662.7251,
+      "rr_ratio": 1.9,
+      "status": "PENDING",
+      "reason": "ルール判定: 割安/割高ゾーン・ストップ狩り後の反転",
+      "opened_at": "2026-12-11 17:46 JST",
+      "opened_at_utc": "2026-12-11T08:46:50.846676+00:00",
+      "last_checked": "2026-12-11T08:46:50.846676+00:00",
+      "expire_hours": 4,
+      "features": {
+        "grade": "A",
+        "setup": "FVG",
+        "score": 4,
+        "confluence": [
+          "割安/割高ゾーン",
+          "ストップ狩り後の反転",
+          "米ドル強弱一致",
+          "主要時間帯"
+        ],
+        "bias_1h": "range",
+        "bias_4h": "down",
+        "session": "LONDON",
+        "usd_score": -0.307,
+        "atr15": 9.7583,
+        "atr1h": 22.1443,
+        "tp_target": "15M高値",
+        "confidence": 3
+      }
+    }
+  ],
   "closed_history": [
     {
       "symbol": "XAU/USD",
@@ -633,7 +667,7 @@
       "net_r": -3.0
     },
     "2026-12-11": {
-      "signals": 0,
+      "signals": 1,
       "wins": 0,
       "losses": 0,
       "net_r": 0.0
