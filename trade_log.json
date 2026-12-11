@@ -2,34 +2,34 @@
   "open_positions": [
     {
       "symbol": "XAU/USD",
-      "direction": "BUY",
-      "entry_price": 3705.4104,
-      "tp": 3732.4556,
-      "sl": 3694.8804,
-      "rr_ratio": 2.44,
+      "direction": "SELL",
+      "entry_price": 3733.0338,
+      "tp": 3714.5851,
+      "sl": 3741.2838,
+      "rr_ratio": 2.09,
       "status": "PENDING",
-      "reason": "ルール判定: ストップ狩り後の反転・OB+FVG重複",
-      "opened_at": "2026-12-11 21:12 JST",
-      "opened_at_utc": "2026-12-11T12:12:03.527973+00:00",
-      "last_checked": "2026-12-11T12:12:03.527973+00:00",
+      "reason": "ルール判定: 4H構造一致・割安/割高ゾーン",
+      "opened_at": "2026-12-11 23:36 JST",
+      "opened_at_utc": "2026-12-11T14:36:03.671268+00:00",
+      "last_checked": "2026-12-11T14:36:03.671268+00:00",
       "expire_hours": 4,
       "features": {
         "grade": "A",
         "setup": "FVG",
         "score": 4,
         "confluence": [
-          "ストップ狩り後の反転",
-          "OB+FVG重複",
+          "4H構造一致",
+          "割安/割高ゾーン",
           "米ドル強弱一致",
           "主要時間帯"
         ],
         "bias_1h": "range",
         "bias_4h": "down",
-        "session": "LONDON",
-        "usd_score": -0.081,
-        "atr15": 8.3738,
-        "atr1h": 20.9196,
-        "tp_target": "15M高値",
+        "session": "NY",
+        "usd_score": 0.111,
+        "atr15": 9.2808,
+        "atr1h": 21.212,
+        "tp_target": "15M安値",
         "confidence": 3
       }
     }
@@ -551,6 +551,52 @@
       "cancel_reason": "",
       "failure_tag": "TAG_3",
       "post_analysis": "自動分類"
+    },
+    {
+      "symbol": "XAU/USD",
+      "direction": "BUY",
+      "entry_price": 3705.4104,
+      "tp": 3732.4556,
+      "sl": 3694.8804,
+      "rr_ratio": 2.44,
+      "status": "CLOSED",
+      "reason": "ルール判定: ストップ狩り後の反転・OB+FVG重複",
+      "opened_at": "2026-12-11 21:12 JST",
+      "opened_at_utc": "2026-12-11T12:12:03.527973+00:00",
+      "last_checked": "2026-12-11T12:15:00+00:00",
+      "expire_hours": 4,
+      "features": {
+        "grade": "A",
+        "setup": "FVG",
+        "score": 4,
+        "confluence": [
+          "ストップ狩り後の反転",
+          "OB+FVG重複",
+          "米ドル強弱一致",
+          "主要時間帯"
+        ],
+        "bias_1h": "range",
+        "bias_4h": "down",
+        "session": "LONDON",
+        "usd_score": -0.081,
+        "atr15": 8.3738,
+        "atr1h": 20.9196,
+        "tp_target": "15M高値",
+        "confidence": 3
+      },
+      "mae": 0.0,
+      "mfe": 0.0,
+      "filled_at": "2026-12-11 21:15 JST",
+      "result": "LOSS",
+      "close_price": 3694.8804,
+      "pnl": -10.53,
+      "pnl_r": -1.0,
+      "mae_r": 0.0,
+      "mfe_r": 0.0,
+      "closed_at": "2026-12-11 21:15 JST",
+      "cancel_reason": "",
+      "failure_tag": "TAG_5",
+      "post_analysis": "自動分類"
     }
   ],
   "cancelled_history": [
@@ -754,10 +800,10 @@
       "net_r": -3.0
     },
     "2026-12-11": {
-      "signals": 3,
+      "signals": 4,
       "wins": 0,
-      "losses": 0,
-      "net_r": 0.0
+      "losses": 1,
+      "net_r": -1.0
     }
   }
 }
