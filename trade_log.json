@@ -1,45 +1,5 @@
 {
-  "open_positions": [
-    {
-      "symbol": "XAU/USD",
-      "direction": "SELL",
-      "entry_price": 3708.0867,
-      "tp": 3688.8773,
-      "sl": 3717.9353,
-      "rr_ratio": 1.84,
-      "status": "OPEN",
-      "reason": "ルール判定: 割安/割高ゾーン・ストップ狩り後の反転",
-      "opened_at": "2026-12-15 23:38 JST",
-      "opened_at_utc": "2026-12-15T14:38:57.323450+00:00",
-      "last_checked": "2026-12-15T16:15:00+00:00",
-      "expire_hours": 4,
-      "features": {
-        "grade": "A",
-        "setup": "OB",
-        "score": 5,
-        "confluence": [
-          "割安/割高ゾーン",
-          "ストップ狩り後の反転",
-          "OB+FVG重複",
-          "米ドル強弱一致",
-          "主要時間帯"
-        ],
-        "bias_1h": "range",
-        "bias_4h": "up",
-        "session": "NY",
-        "usd_score": 0.118,
-        "atr15": 7.6917,
-        "atr1h": 14.5257,
-        "tp_target": "15M安値",
-        "confidence": 3
-      },
-      "mae": 0.0,
-      "mfe": 0.0,
-      "filled_at": "2026-12-16 01:15 JST",
-      "current_price": 3702.8693,
-      "unrealized_pnl": 5.2174
-    }
-  ],
+  "open_positions": [],
   "closed_history": [
     {
       "symbol": "XAU/USD",
@@ -695,6 +655,55 @@
       "cancel_reason": "",
       "failure_tag": "TAG_3",
       "post_analysis": "自動分類"
+    },
+    {
+      "symbol": "XAU/USD",
+      "direction": "SELL",
+      "entry_price": 3708.0867,
+      "tp": 3688.8773,
+      "sl": 3717.9353,
+      "rr_ratio": 1.84,
+      "status": "CLOSED",
+      "reason": "ルール判定: 割安/割高ゾーン・ストップ狩り後の反転",
+      "opened_at": "2026-12-15 23:38 JST",
+      "opened_at_utc": "2026-12-15T14:38:57.323450+00:00",
+      "last_checked": "2026-12-16T01:00:00+00:00",
+      "expire_hours": 4,
+      "features": {
+        "grade": "A",
+        "setup": "OB",
+        "score": 5,
+        "confluence": [
+          "割安/割高ゾーン",
+          "ストップ狩り後の反転",
+          "OB+FVG重複",
+          "米ドル強弱一致",
+          "主要時間帯"
+        ],
+        "bias_1h": "range",
+        "bias_4h": "up",
+        "session": "NY",
+        "usd_score": 0.118,
+        "atr15": 7.6917,
+        "atr1h": 14.5257,
+        "tp_target": "15M安値",
+        "confidence": 3
+      },
+      "mae": 4.1413800000000265,
+      "mfe": 32.58308999999963,
+      "filled_at": "2026-12-16 01:15 JST",
+      "current_price": 3702.8693,
+      "unrealized_pnl": 5.2174,
+      "result": "WIN",
+      "close_price": 3688.8773,
+      "pnl": 19.2094,
+      "pnl_r": 1.95,
+      "mae_r": 0.42,
+      "mfe_r": 3.31,
+      "closed_at": "2026-12-16 10:00 JST",
+      "cancel_reason": "",
+      "failure_tag": "NONE",
+      "post_analysis": "目標到達"
     }
   ],
   "cancelled_history": [
@@ -966,9 +975,9 @@
     },
     "2026-12-16": {
       "signals": 0,
-      "wins": 0,
+      "wins": 1,
       "losses": 0,
-      "net_r": 0.0
+      "net_r": 1.95
     }
   }
 }
