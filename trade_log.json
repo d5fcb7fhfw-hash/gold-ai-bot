@@ -1,38 +1,5 @@
 {
-  "open_positions": [
-    {
-      "symbol": "USD/JPY",
-      "direction": "SELL",
-      "entry_price": 162.1893,
-      "tp": 162.0328,
-      "sl": 162.2264,
-      "rr_ratio": 1.88,
-      "status": "PENDING",
-      "reason": "ルール判定: 割安/割高ゾーン・ストップ狩り後の反転",
-      "opened_at": "2026-12-17 16:46 JST",
-      "opened_at_utc": "2026-12-17T07:46:06.148683+00:00",
-      "last_checked": "2026-12-17T07:46:06.148683+00:00",
-      "expire_hours": 4,
-      "features": {
-        "grade": "A",
-        "setup": "FVG",
-        "score": 3,
-        "confluence": [
-          "割安/割高ゾーン",
-          "ストップ狩り後の反転",
-          "OB+FVG重複"
-        ],
-        "bias_1h": "range",
-        "bias_4h": "up",
-        "session": "LONDON",
-        "usd_score": 0.022,
-        "atr15": 0.0431,
-        "atr1h": 0.106,
-        "tp_target": "15M安値",
-        "confidence": 3
-      }
-    }
-  ],
+  "open_positions": [],
   "closed_history": [
     {
       "symbol": "XAU/USD",
@@ -827,6 +794,51 @@
       "cancel_reason": "",
       "failure_tag": "TAG_3",
       "post_analysis": "自動分類"
+    },
+    {
+      "symbol": "USD/JPY",
+      "direction": "SELL",
+      "entry_price": 162.1893,
+      "tp": 162.0328,
+      "sl": 162.2264,
+      "rr_ratio": 1.88,
+      "status": "CLOSED",
+      "reason": "ルール判定: 割安/割高ゾーン・ストップ狩り後の反転",
+      "opened_at": "2026-12-17 16:46 JST",
+      "opened_at_utc": "2026-12-17T07:46:06.148683+00:00",
+      "last_checked": "2026-12-17T08:00:00+00:00",
+      "expire_hours": 4,
+      "features": {
+        "grade": "A",
+        "setup": "FVG",
+        "score": 3,
+        "confluence": [
+          "割安/割高ゾーン",
+          "ストップ狩り後の反転",
+          "OB+FVG重複"
+        ],
+        "bias_1h": "range",
+        "bias_4h": "up",
+        "session": "LONDON",
+        "usd_score": 0.022,
+        "atr15": 0.0431,
+        "atr1h": 0.106,
+        "tp_target": "15M安値",
+        "confidence": 3
+      },
+      "mae": 0.0,
+      "mfe": 0.0,
+      "filled_at": "2026-12-17 17:00 JST",
+      "result": "LOSS",
+      "close_price": 162.2264,
+      "pnl": -0.0371,
+      "pnl_r": -1.0,
+      "mae_r": 0.0,
+      "mfe_r": 0.0,
+      "closed_at": "2026-12-17 17:00 JST",
+      "cancel_reason": "",
+      "failure_tag": "TAG_5",
+      "post_analysis": "自動分類"
     }
   ],
   "cancelled_history": [
@@ -1105,8 +1117,8 @@
     "2026-12-17": {
       "signals": 2,
       "wins": 0,
-      "losses": 2,
-      "net_r": -2.0
+      "losses": 3,
+      "net_r": -3.0
     }
   }
 }
