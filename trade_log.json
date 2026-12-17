@@ -1,5 +1,38 @@
 {
-  "open_positions": [],
+  "open_positions": [
+    {
+      "symbol": "USD/JPY",
+      "direction": "SELL",
+      "entry_price": 162.1893,
+      "tp": 162.0328,
+      "sl": 162.2264,
+      "rr_ratio": 1.88,
+      "status": "PENDING",
+      "reason": "ルール判定: 割安/割高ゾーン・ストップ狩り後の反転",
+      "opened_at": "2026-12-17 16:46 JST",
+      "opened_at_utc": "2026-12-17T07:46:06.148683+00:00",
+      "last_checked": "2026-12-17T07:46:06.148683+00:00",
+      "expire_hours": 4,
+      "features": {
+        "grade": "A",
+        "setup": "FVG",
+        "score": 3,
+        "confluence": [
+          "割安/割高ゾーン",
+          "ストップ狩り後の反転",
+          "OB+FVG重複"
+        ],
+        "bias_1h": "range",
+        "bias_4h": "up",
+        "session": "LONDON",
+        "usd_score": 0.022,
+        "atr15": 0.0431,
+        "atr1h": 0.106,
+        "tp_target": "15M安値",
+        "confidence": 3
+      }
+    }
+  ],
   "closed_history": [
     {
       "symbol": "XAU/USD",
@@ -1070,7 +1103,7 @@
       "net_r": 1.95
     },
     "2026-12-17": {
-      "signals": 1,
+      "signals": 2,
       "wins": 0,
       "losses": 2,
       "net_r": -2.0
