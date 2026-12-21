@@ -11,7 +11,7 @@
       "reason": "ルール判定: 割安/割高ゾーン・ストップ狩り後の反転",
       "opened_at": "2026-12-21 22:48 JST",
       "opened_at_utc": "2026-12-21T13:48:26.313429+00:00",
-      "last_checked": "2026-12-21T14:30:00+00:00",
+      "last_checked": "2026-12-21T15:30:00+00:00",
       "expire_hours": 4,
       "features": {
         "grade": "A",
@@ -33,7 +33,7 @@
       },
       "mae": 0.0,
       "mfe": 0.0,
-      "current_price": 206.8361
+      "current_price": 206.7356
     }
   ],
   "closed_history": [
@@ -1304,6 +1304,12 @@
     },
     "2026-12-21": {
       "signals": 2,
+      "wins": 0,
+      "losses": 0,
+      "net_r": 0.0
+    },
+    "2026-12-22": {
+      "signals": 0,
       "wins": 0,
       "losses": 0,
       "net_r": 0.0
