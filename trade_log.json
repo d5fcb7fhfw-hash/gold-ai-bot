@@ -1,5 +1,39 @@
 {
-  "open_positions": [],
+  "open_positions": [
+    {
+      "symbol": "EUR/USD",
+      "direction": "SELL",
+      "entry_price": 1.0715,
+      "tp": 1.0697,
+      "sl": 1.0722,
+      "rr_ratio": 1.54,
+      "status": "PENDING",
+      "reason": "ルール判定: 1H構造一致・割安/割高ゾーン",
+      "opened_at": "2026-12-22 21:31 JST",
+      "opened_at_utc": "2026-12-22T12:31:55.629839+00:00",
+      "last_checked": "2026-12-22T12:31:55.629839+00:00",
+      "expire_hours": 4,
+      "features": {
+        "grade": "A",
+        "setup": "OB",
+        "score": 4,
+        "confluence": [
+          "1H構造一致",
+          "割安/割高ゾーン",
+          "ストップ狩り後の反転",
+          "OB+FVG重複"
+        ],
+        "bias_1h": "down",
+        "bias_4h": "range",
+        "session": "LONDON",
+        "usd_score": -0.113,
+        "atr15": 0.0006,
+        "atr1h": 0.0012,
+        "tp_target": "15M安値",
+        "confidence": 3
+      }
+    }
+  ],
   "closed_history": [
     {
       "symbol": "XAU/USD",
@@ -1446,7 +1480,7 @@
       "net_r": 0.0
     },
     "2026-12-22": {
-      "signals": 3,
+      "signals": 4,
       "wins": 1,
       "losses": 0,
       "net_r": 2.12
