@@ -1,5 +1,38 @@
 {
-  "open_positions": [],
+  "open_positions": [
+    {
+      "symbol": "GBP/JPY",
+      "direction": "SELL",
+      "entry_price": 206.628,
+      "tp": 206.3478,
+      "sl": 206.7151,
+      "rr_ratio": 2.14,
+      "status": "PENDING",
+      "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
+      "opened_at": "2026-12-23 20:28 JST",
+      "opened_at_utc": "2026-12-23T11:28:13.680200+00:00",
+      "last_checked": "2026-12-23T11:28:13.680200+00:00",
+      "expire_hours": 4,
+      "features": {
+        "grade": "A",
+        "setup": "FVG",
+        "score": 3,
+        "confluence": [
+          "1H構造一致",
+          "ストップ狩り後の反転",
+          "OB+FVG重複"
+        ],
+        "bias_1h": "down",
+        "bias_4h": "range",
+        "session": "LONDON",
+        "usd_score": 0.009,
+        "atr15": 0.1192,
+        "atr1h": 0.2175,
+        "tp_target": "1H安値",
+        "confidence": 3
+      }
+    }
+  ],
   "closed_history": [
     {
       "symbol": "XAU/USD",
@@ -1489,7 +1522,7 @@
       "net_r": 2.12
     },
     "2026-12-23": {
-      "signals": 0,
+      "signals": 1,
       "wins": 0,
       "losses": 0,
       "net_r": 0.0
