@@ -1,39 +1,5 @@
 {
-  "open_positions": [
-    {
-      "symbol": "XAU/USD",
-      "direction": "BUY",
-      "entry_price": 3618.8365,
-      "tp": 3634.6039,
-      "sl": 3612.4442,
-      "rr_ratio": 2.26,
-      "status": "PENDING",
-      "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
-      "opened_at": "2026-12-24 21:31 JST",
-      "opened_at_utc": "2026-12-24T12:31:33.817775+00:00",
-      "last_checked": "2026-12-24T12:31:33.817775+00:00",
-      "expire_hours": 4,
-      "features": {
-        "grade": "A",
-        "setup": "FVG",
-        "score": 4,
-        "confluence": [
-          "1H構造一致",
-          "ストップ狩り後の反転",
-          "OB+FVG重複",
-          "主要時間帯"
-        ],
-        "bias_1h": "up",
-        "bias_4h": "range",
-        "session": "LONDON",
-        "usd_score": -0.045,
-        "atr15": 4.6814,
-        "atr1h": 11.5636,
-        "tp_target": "15M高値",
-        "confidence": 3
-      }
-    }
-  ],
+  "open_positions": [],
   "closed_history": [
     {
       "symbol": "XAU/USD",
@@ -1103,6 +1069,52 @@
       "cancel_reason": "",
       "failure_tag": "TAG_3",
       "post_analysis": "自動分類"
+    },
+    {
+      "symbol": "XAU/USD",
+      "direction": "BUY",
+      "entry_price": 3618.8365,
+      "tp": 3634.6039,
+      "sl": 3612.4442,
+      "rr_ratio": 2.26,
+      "status": "CLOSED",
+      "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
+      "opened_at": "2026-12-24 21:31 JST",
+      "opened_at_utc": "2026-12-24T12:31:33.817775+00:00",
+      "last_checked": "2026-12-24T12:45:00+00:00",
+      "expire_hours": 4,
+      "features": {
+        "grade": "A",
+        "setup": "FVG",
+        "score": 4,
+        "confluence": [
+          "1H構造一致",
+          "ストップ狩り後の反転",
+          "OB+FVG重複",
+          "主要時間帯"
+        ],
+        "bias_1h": "up",
+        "bias_4h": "range",
+        "session": "LONDON",
+        "usd_score": -0.045,
+        "atr15": 4.6814,
+        "atr1h": 11.5636,
+        "tp_target": "15M高値",
+        "confidence": 3
+      },
+      "mae": 0.0,
+      "mfe": 0.0,
+      "filled_at": "2026-12-24 21:45 JST",
+      "result": "LOSS",
+      "close_price": 3612.4442,
+      "pnl": -6.3923,
+      "pnl_r": -1.0,
+      "mae_r": 0.0,
+      "mfe_r": 0.0,
+      "closed_at": "2026-12-24 21:45 JST",
+      "cancel_reason": "",
+      "failure_tag": "TAG_3",
+      "post_analysis": "自動分類"
     }
   ],
   "cancelled_history": [
@@ -1702,8 +1714,8 @@
     "2026-12-24": {
       "signals": 4,
       "wins": 0,
-      "losses": 1,
-      "net_r": -1.0
+      "losses": 2,
+      "net_r": -2.0
     }
   }
 }
