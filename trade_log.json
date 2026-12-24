@@ -7,11 +7,11 @@
       "tp": 3634.4318,
       "sl": 3611.5392,
       "rr_ratio": 1.97,
-      "status": "PENDING",
+      "status": "OPEN",
       "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
       "opened_at": "2026-12-24 17:42 JST",
       "opened_at_utc": "2026-12-24T08:42:09.149566+00:00",
-      "last_checked": "2026-12-24T09:30:00+00:00",
+      "last_checked": "2026-12-24T10:30:00+00:00",
       "expire_hours": 4,
       "features": {
         "grade": "A",
@@ -33,8 +33,10 @@
         "confidence": 3
       },
       "mae": 0.0,
-      "mfe": 0.0,
-      "current_price": 3652.468
+      "mfe": 10.664080000000013,
+      "current_price": 3645.1674,
+      "filled_at": "2026-12-24 18:45 JST",
+      "unrealized_pnl": 26.3309
     }
   ],
   "closed_history": [
