@@ -1,40 +1,5 @@
 {
-  "open_positions": [
-    {
-      "symbol": "XAU/USD",
-      "direction": "BUY",
-      "entry_price": 3618.8365,
-      "tp": 3634.3634,
-      "sl": 3611.3219,
-      "rr_ratio": 1.91,
-      "status": "PENDING",
-      "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
-      "opened_at": "2026-12-25 00:32 JST",
-      "opened_at_utc": "2026-12-24T15:32:12.412264+00:00",
-      "last_checked": "2026-12-24T15:32:12.412264+00:00",
-      "expire_hours": 4,
-      "features": {
-        "grade": "A",
-        "setup": "FVG",
-        "score": 5,
-        "confluence": [
-          "1H構造一致",
-          "ストップ狩り後の反転",
-          "OB+FVG重複",
-          "米ドル強弱一致",
-          "主要時間帯"
-        ],
-        "bias_1h": "up",
-        "bias_4h": "range",
-        "session": "NY",
-        "usd_score": -0.161,
-        "atr15": 6.2847,
-        "atr1h": 11.6376,
-        "tp_target": "15M高値",
-        "confidence": 3
-      }
-    }
-  ],
+  "open_positions": [],
   "closed_history": [
     {
       "symbol": "XAU/USD",
@@ -1664,6 +1629,50 @@
       "mae_r": 0.0,
       "mfe_r": 0.0,
       "closed_at": "2026-12-24 02:15 JST",
+      "cancel_reason": "未約定のままTP水準に到達"
+    },
+    {
+      "symbol": "XAU/USD",
+      "direction": "BUY",
+      "entry_price": 3618.8365,
+      "tp": 3634.3634,
+      "sl": 3611.3219,
+      "rr_ratio": 1.91,
+      "status": "CANCELLED",
+      "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
+      "opened_at": "2026-12-25 00:32 JST",
+      "opened_at_utc": "2026-12-24T15:32:12.412264+00:00",
+      "last_checked": "2026-12-24T15:45:00+00:00",
+      "expire_hours": 4,
+      "features": {
+        "grade": "A",
+        "setup": "FVG",
+        "score": 5,
+        "confluence": [
+          "1H構造一致",
+          "ストップ狩り後の反転",
+          "OB+FVG重複",
+          "米ドル強弱一致",
+          "主要時間帯"
+        ],
+        "bias_1h": "up",
+        "bias_4h": "range",
+        "session": "NY",
+        "usd_score": -0.161,
+        "atr15": 6.2847,
+        "atr1h": 11.6376,
+        "tp_target": "15M高値",
+        "confidence": 3
+      },
+      "mae": 0.0,
+      "mfe": 0.0,
+      "result": "CANCELLED",
+      "close_price": 3618.8365,
+      "pnl": 0.0,
+      "pnl_r": 0.0,
+      "mae_r": 0.0,
+      "mfe_r": 0.0,
+      "closed_at": "2026-12-25 00:45 JST",
       "cancel_reason": "未約定のままTP水準に到達"
     }
   ],
