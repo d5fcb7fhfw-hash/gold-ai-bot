@@ -1,38 +1,5 @@
 {
-  "open_positions": [
-    {
-      "symbol": "GBP/JPY",
-      "direction": "SELL",
-      "entry_price": 206.628,
-      "tp": 206.3467,
-      "sl": 206.715,
-      "rr_ratio": 2.15,
-      "status": "PENDING",
-      "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
-      "opened_at": "2026-12-24 01:33 JST",
-      "opened_at_utc": "2026-12-23T16:33:27.345199+00:00",
-      "last_checked": "2026-12-23T16:33:27.345199+00:00",
-      "expire_hours": 4,
-      "features": {
-        "grade": "A",
-        "setup": "FVG",
-        "score": 3,
-        "confluence": [
-          "1H構造一致",
-          "ストップ狩り後の反転",
-          "OB+FVG重複"
-        ],
-        "bias_1h": "down",
-        "bias_4h": "range",
-        "session": "NY",
-        "usd_score": 0.11,
-        "atr15": 0.1121,
-        "atr1h": 0.2112,
-        "tp_target": "1H安値",
-        "confidence": 3
-      }
-    }
-  ],
+  "open_positions": [],
   "closed_history": [
     {
       "symbol": "XAU/USD",
@@ -1526,6 +1493,48 @@
       "mae_r": 0.0,
       "mfe_r": 0.0,
       "closed_at": "2026-12-24 01:00 JST",
+      "cancel_reason": "未約定のままTP水準に到達"
+    },
+    {
+      "symbol": "GBP/JPY",
+      "direction": "SELL",
+      "entry_price": 206.628,
+      "tp": 206.3467,
+      "sl": 206.715,
+      "rr_ratio": 2.15,
+      "status": "CANCELLED",
+      "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
+      "opened_at": "2026-12-24 01:33 JST",
+      "opened_at_utc": "2026-12-23T16:33:27.345199+00:00",
+      "last_checked": "2026-12-23T17:15:00+00:00",
+      "expire_hours": 4,
+      "features": {
+        "grade": "A",
+        "setup": "FVG",
+        "score": 3,
+        "confluence": [
+          "1H構造一致",
+          "ストップ狩り後の反転",
+          "OB+FVG重複"
+        ],
+        "bias_1h": "down",
+        "bias_4h": "range",
+        "session": "NY",
+        "usd_score": 0.11,
+        "atr15": 0.1121,
+        "atr1h": 0.2112,
+        "tp_target": "1H安値",
+        "confidence": 3
+      },
+      "mae": 0.0,
+      "mfe": 0.0,
+      "result": "CANCELLED",
+      "close_price": 206.628,
+      "pnl": 0.0,
+      "pnl_r": 0.0,
+      "mae_r": 0.0,
+      "mfe_r": 0.0,
+      "closed_at": "2026-12-24 02:15 JST",
       "cancel_reason": "未約定のままTP水準に到達"
     }
   ],
