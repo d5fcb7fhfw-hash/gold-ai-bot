@@ -1,5 +1,40 @@
 {
-  "open_positions": [],
+  "open_positions": [
+    {
+      "symbol": "XAU/USD",
+      "direction": "SELL",
+      "entry_price": 3629.4909,
+      "tp": 3616.7917,
+      "sl": 3636.0105,
+      "rr_ratio": 1.78,
+      "status": "PENDING",
+      "reason": "ルール判定: 1H構造一致・4H構造一致",
+      "opened_at": "2026-12-28 18:35 JST",
+      "opened_at_utc": "2026-12-28T09:35:35.882601+00:00",
+      "last_checked": "2026-12-28T09:35:35.882601+00:00",
+      "expire_hours": 4,
+      "features": {
+        "grade": "A",
+        "setup": "FVG",
+        "score": 5,
+        "confluence": [
+          "1H構造一致",
+          "4H構造一致",
+          "OB+FVG重複",
+          "米ドル強弱一致",
+          "主要時間帯"
+        ],
+        "bias_1h": "down",
+        "bias_4h": "down",
+        "session": "LONDON",
+        "usd_score": 0.213,
+        "atr15": 6.3798,
+        "atr1h": 10.88,
+        "tp_target": "15M安値",
+        "confidence": 3
+      }
+    }
+  ],
   "closed_history": [
     {
       "symbol": "XAU/USD",
@@ -1845,7 +1880,7 @@
       "net_r": 0.0
     },
     "2026-12-28": {
-      "signals": 0,
+      "signals": 1,
       "wins": 0,
       "losses": 0,
       "net_r": 0.0
