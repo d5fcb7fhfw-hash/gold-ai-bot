@@ -1,38 +1,5 @@
 {
-  "open_positions": [
-    {
-      "symbol": "USD/JPY",
-      "direction": "BUY",
-      "entry_price": 162.1338,
-      "tp": 162.3744,
-      "sl": 162.0422,
-      "rr_ratio": 1.73,
-      "status": "PENDING",
-      "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
-      "opened_at": "2026-12-29 02:19 JST",
-      "opened_at_utc": "2026-12-28T17:19:35.844245+00:00",
-      "last_checked": "2026-12-28T17:19:35.844245+00:00",
-      "expire_hours": 4,
-      "features": {
-        "grade": "A",
-        "setup": "FVG",
-        "score": 3,
-        "confluence": [
-          "1H構造一致",
-          "ストップ狩り後の反転",
-          "OB+FVG重複"
-        ],
-        "bias_1h": "up",
-        "bias_4h": "up",
-        "session": "NY",
-        "usd_score": 0.075,
-        "atr15": 0.0756,
-        "atr1h": 0.1783,
-        "tp_target": "1H高値",
-        "confidence": 3
-      }
-    }
-  ],
+  "open_positions": [],
   "closed_history": [
     {
       "symbol": "XAU/USD",
@@ -1843,6 +1810,48 @@
       "mfe_r": 0.0,
       "closed_at": "2026-12-26 00:30 JST",
       "cancel_reason": "有効期限切れ"
+    },
+    {
+      "symbol": "USD/JPY",
+      "direction": "BUY",
+      "entry_price": 162.1338,
+      "tp": 162.3744,
+      "sl": 162.0422,
+      "rr_ratio": 1.73,
+      "status": "CANCELLED",
+      "reason": "ルール判定: 1H構造一致・ストップ狩り後の反転",
+      "opened_at": "2026-12-29 02:19 JST",
+      "opened_at_utc": "2026-12-28T17:19:35.844245+00:00",
+      "last_checked": "2026-12-28T17:30:00+00:00",
+      "expire_hours": 4,
+      "features": {
+        "grade": "A",
+        "setup": "FVG",
+        "score": 3,
+        "confluence": [
+          "1H構造一致",
+          "ストップ狩り後の反転",
+          "OB+FVG重複"
+        ],
+        "bias_1h": "up",
+        "bias_4h": "up",
+        "session": "NY",
+        "usd_score": 0.075,
+        "atr15": 0.0756,
+        "atr1h": 0.1783,
+        "tp_target": "1H高値",
+        "confidence": 3
+      },
+      "mae": 0.0,
+      "mfe": 0.0,
+      "result": "CANCELLED",
+      "close_price": 162.1338,
+      "pnl": 0.0,
+      "pnl_r": 0.0,
+      "mae_r": 0.0,
+      "mfe_r": 0.0,
+      "closed_at": "2026-12-29 02:30 JST",
+      "cancel_reason": "未約定のままTP水準に到達"
     }
   ],
   "daily": {
